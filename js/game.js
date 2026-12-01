@@ -1,0 +1,757 @@
+/* ============================================================
+   DEEPWINTER — game engine + UI  (Milestones 1 & 2)
+   Plain JS, no build step. Runs from file:// in any browser.
+   ============================================================ */
+
+'use strict';
+
+/* ---------- global state ---------- */
+let META;                 // persistent: { ore, deepest }
+let RUN = null;           // current run: deck, hp, map, ore, depth...
+let S = null;             // current combat state
+let SCREEN = 'title';
+let pending = null;       // hand index awaiting an enemy target
+let REWARD = null;        // { ids:[...], treasure:bool }
+let EVT = null, evtResult = null, campMode = 'choose';
+
+const app = () => document.getElementById('app');
+
+/* ---------- small utilities ---------- */
+function rint(n) { return Math.floor(Math.random() * n); }
+function pick(arr) { return arr[rint(arr.length)]; }
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function esc(s) { return String(s).replace(/</g, '&lt;'); }
+
+/* ---------- save / load ---------- */
+function defaultMeta() {
+  return { ore: 0, deepest: 0, lastSeen: Date.now(), miners: 0, shaft: 0, lantern: 0, forged: [], relics: [] };
+}
+function saveMeta() {
+  META.lastSeen = Date.now();
+  try { localStorage.setItem('deepwinter_meta', JSON.stringify(META)); } catch (e) {}
+}
+function loadMeta() {
+  META = defaultMeta();
+  try {
+    const raw = localStorage.getItem('deepwinter_meta');
+    if (raw) {
+      const m = JSON.parse(raw);
+      if (m && typeof m.ore === 'number') META = Object.assign(defaultMeta(), m);
+    }
+  } catch (e) {}
+  // make sure arrays exist even on older saves
+  if (!Array.isArray(META.forged)) META.forged = [];
+  if (!Array.isArray(META.relics)) META.relics = [];
+}
+
+/* ============================================================
+   COMBAT EFFECT HELPERS  (called by card .play functions)
+   ============================================================ */
+function livingIdx() {
+  const out = [];
+  S.enemies.forEach((e, i) => { if (e.hp > 0) out.push(i); });
+  return out;
+}
+function fxDamage(ti, n) {
+  const e = S.enemies[ti];
+  if (!e || e.hp <= 0) return;
+  let dmg = n;
+  if (e.block > 0) { const a = Math.min(e.block, dmg); e.block -= a; dmg -= a; }
+  e.hp = Math.max(0, e.hp - dmg);
+}
+function fxDamageAll(n, chill) {
+  livingIdx().forEach(i => { fxDamage(i, n); if (chill) fxChill(i, chill); });
+}
+function fxBlock(n) { S.player.block += n; }
+function fxChill(ti, n) { const e = S.enemies[ti]; if (e && e.hp > 0) e.chill += n; }
+function fxDraw(n) { drawCards(n); }
+function fxHeal(n) { S.player.hp = Math.min(S.player.maxHp, S.player.hp + n); }
+
+/* ============================================================
+   EVENT EFFECT HELPERS  (act on the current RUN)
+   ============================================================ */
+function evtDamage(n) { RUN.hp = Math.max(1, RUN.hp - n); }
+function evtHeal(n) { RUN.hp = Math.min(RUN.maxHp, RUN.hp + n); }
+function evtMaxHp(n) { RUN.maxHp += n; RUN.hp += n; }
+function evtOre(n) { const g = Math.round(n * runMult()); RUN.ore += g; return g; }
+
+/* ============================================================
+   RUN / META LIFECYCLE
+   ============================================================ */
+function runMult() { return Math.pow(1.5, RUN.depth - 1); }     // ore scaling
+function foeMult() { return 1 + 0.35 * (RUN.depth - 1); }        // enemy hp/dmg scaling
+
+function starterDeck() {
+  const d = [];
+  for (let i = 0; i < 5; i++) d.push({ id: 'pick_swing', upg: false });
+  for (let i = 0; i < 4; i++) d.push({ id: 'brace', upg: false });
+  d.push({ id: 'dynamite', upg: false });
+  META.forged.forEach(id => d.push({ id: id, upg: false }));   // forged cards
+  return d;
+}
+
+function newRun(depth) {
+  const maxHp = 50 + 8 * META.lantern;                          // deepen lantern
+  RUN = {
+    depth: depth,
+    maxHp: maxHp, hp: maxHp,
+    ore: 0,
+    deck: starterDeck(),
+    map: null,
+    floorIndex: 0,
+    currentNode: null,
+  };
+  RUN.map = generateMap();
+  // reinforce shaft: skip the first floors on the opening descent
+  if (depth === 1 && META.shaft > 0) {
+    RUN.floorIndex = Math.min(META.shaft, RUN.map.length - 2);
+  }
+  SCREEN = 'map';
+  pending = null;
+  render();
+}
+
+function victory() {
+  META.ore += RUN.ore;
+  META.deepest = Math.max(META.deepest, RUN.depth);
+  saveMeta();
+  SCREEN = 'victory';
+  render();
+}
+function loseRun() {
+  META.ore += RUN.ore;                 // generous: you keep everything you banked
+  META.deepest = Math.max(META.deepest, RUN.depth);
+  saveMeta();
+  SCREEN = 'over';
+  render();
+}
+
+/* ============================================================
+   THE MINE (idle) + THE SHAFT (upgrades)
+   ============================================================ */
+function hasRelic(id) { return META.relics.indexOf(id) !== -1; }
+function forgedCount() { return META.forged.length; }
+
+/* idle Ore per second = base x deepest depth x miner multiplier */
+function minerMult() { return 1 + 0.5 * META.miners; }
+function idleRate() { return 0.05 * (META.deepest || 0) * minerMult(); }
+
+/* upgrade definitions (cost + effect scale by current level) */
+const UPG = {
+  miners: {
+    name: 'Hire Miners', emoji: '⛏️', max: 10,
+    desc: l => `Idle rate ×${(1 + 0.5 * l).toFixed(1)} → <b>×${(1 + 0.5 * (l + 1)).toFixed(1)}</b>`,
+    cost: l => Math.round(100 * Math.pow(1.6, l)),
+  },
+  shaft: {
+    name: 'Reinforce Shaft', emoji: '🪜', max: 5,
+    desc: l => `Start runs <b>${l + 1}</b> floor(s) deeper (now ${l})`,
+    cost: l => Math.round(150 * Math.pow(1.9, l)),
+  },
+  lantern: {
+    name: 'Deepen Lantern', emoji: '🏮', max: 12,
+    desc: l => `Max HP ${50 + 8 * l} → <b>${50 + 8 * (l + 1)}</b>`,
+    cost: l => Math.round(120 * Math.pow(1.5, l)),
+  },
+};
+function forgeCost() { return Math.round(80 * Math.pow(1.35, forgedCount())); }
+
+function buyUpg(key) {
+  const u = UPG[key]; const lvl = META[key] || 0;
+  if (lvl >= u.max) return;
+  const c = u.cost(lvl);
+  if (META.ore < c) return;
+  META.ore -= c; META[key] = lvl + 1; saveMeta(); renderHub();
+}
+function buyForge(id) {
+  const c = forgeCost();
+  if (META.ore < c) return;
+  META.ore -= c; META.forged.push(id); saveMeta(); renderHub();
+}
+function buyRelic(id) {
+  if (hasRelic(id)) return;
+  const c = RELICS[id].cost;
+  if (META.ore < c) return;
+  META.ore -= c; META.relics.push(id); saveMeta(); renderHub();
+}
+
+/* offline earnings since last save, capped at 8h */
+let offlineGain = 0;
+function applyOffline() {
+  const now = Date.now();
+  if (META.lastSeen) {
+    const dt = Math.min((now - META.lastSeen) / 1000, 8 * 3600);
+    const g = idleRate() * dt;
+    if (g >= 1) { META.ore += g; offlineGain = Math.floor(g); }
+  }
+  META.lastSeen = now;
+}
+
+/* live ticking while on the hub */
+let idleTimer = null;
+function startIdle() {
+  if (idleTimer) clearInterval(idleTimer);
+  let acc = 0;
+  idleTimer = setInterval(() => {
+    if (SCREEN !== 'hub') return;
+    META.ore += idleRate() * 0.5;      // tick every 500ms
+    const el = document.getElementById('oreCount');
+    if (el) el.textContent = Math.floor(META.ore);
+    acc += 0.5;
+    if (acc >= 10) { acc = 0; saveMeta(); }   // autosave every 10s
+  }, 500);
+}
+
+function gotoHub() {
+  offlineGain = 0;
+  applyOffline();
+  SCREEN = 'hub';
+  render();
+}
+
+/* ============================================================
+   MAP GENERATION
+   ============================================================ */
+const NODE_ICON = { battle: '⚔️', elite: '💀', camp: '🔥', treasure: '💎', event: '❓', boss: '🪨' };
+const NODE_NAME = { battle: 'Vein', elite: 'Deep Vein', camp: 'Campfire', treasure: 'Pocket', event: 'Unknown', boss: 'Boss' };
+
+function generateMap() {
+  const FLOORS = 9;                     // 0..7 choices, 8 = boss
+  const m = [];
+  for (let f = 0; f < FLOORS - 1; f++) {
+    const count = f === 0 ? 1 : (Math.random() < 0.5 ? 2 : 3);
+    const floor = [];
+    for (let k = 0; k < count; k++) floor.push(makeNode(f));
+    // guarantee at least one fight after floor 0
+    if (f > 0 && !floor.some(n => n.type === 'battle' || n.type === 'elite')) {
+      floor[0] = makeNode(f, 'battle');
+    }
+    m.push(floor);
+  }
+  m.push([makeBossNode()]);
+  return m;
+}
+function makeNode(f, forceType) {
+  const weights = [
+    ['battle', 5],
+    ['camp', 2],
+    ['treasure', 2],
+    ['event', 2],
+    ['elite', f >= 4 ? 2 : 0],
+  ];
+  const type = forceType || weightedType(weights);
+  const node = { type: type, ore: 0 };
+  if (type === 'battle') { node.encounter = pick(ENCOUNTERS.battle); node.ore = Math.round(12 * runMult()); }
+  else if (type === 'elite') { node.encounter = pick(ENCOUNTERS.elite); node.ore = Math.round(26 * runMult()); }
+  else if (type === 'treasure') { node.ore = Math.round(28 * runMult()); }
+  return node;
+}
+function makeBossNode() {
+  return { type: 'boss', encounter: ENCOUNTERS.boss[0], ore: Math.round(60 * runMult()) };
+}
+function weightedType(weights) {
+  const total = weights.reduce((s, w) => s + w[1], 0);
+  let r = Math.random() * total;
+  for (const [t, w] of weights) { if ((r -= w) < 0) return t; }
+  return 'battle';
+}
+
+/* ============================================================
+   MAP NAVIGATION
+   ============================================================ */
+function chooseNode(idx) {
+  if (SCREEN !== 'map') return;
+  const node = RUN.map[RUN.floorIndex][idx];
+  RUN.currentNode = node;
+  switch (node.type) {
+    case 'battle':
+    case 'elite':
+    case 'boss':
+      startCombat(node);
+      break;
+    case 'treasure':
+      RUN.ore += node.ore;
+      showReward(true);
+      break;
+    case 'camp':
+      campMode = 'choose';
+      SCREEN = 'camp';
+      render();
+      break;
+    case 'event':
+      EVT = pick(EVENTS);
+      evtResult = null;
+      SCREEN = 'event';
+      render();
+      break;
+  }
+}
+function advanceFloor() {
+  RUN.floorIndex++;
+  SCREEN = 'map';
+  pending = null;
+  render();
+}
+
+/* ============================================================
+   COMBAT
+   ============================================================ */
+function startCombat(node) {
+  const mult = foeMult();
+  const enemies = node.encounter.map(key => {
+    const base = ENEMIES[key];
+    const hp = Math.round(base.hp * mult);
+    return { key, name: base.name, emoji: base.emoji, hp, maxHp: hp, block: 0, chill: 0, _t: 0, intent: null };
+  });
+  const maxEnergy = 3 + (hasRelic('miners_grit') ? 1 : 0);      // relic: +1 energy
+  S = {
+    player: { hp: RUN.hp, maxHp: RUN.maxHp, block: 0, energy: maxEnergy, maxEnergy: maxEnergy },
+    enemies,
+    drawPile: shuffle(RUN.deck),
+    hand: [], discard: [], exhaust: [],
+    depthMult: mult,
+    node,
+  };
+  pending = null;
+  newRound();          // set first intents
+  startPlayerTurn();   // energy + draw
+  if (hasRelic('ember_core')) S.player.block += 4;             // relic: start with block
+  SCREEN = 'combat';
+  render();
+}
+
+function labelFor(it) {
+  if (it.type === 'attack') return '🗡 ' + it.value + (it.hits > 1 ? '×' + it.hits : '');
+  if (it.type === 'block') return '🛡 ' + it.value;
+  return '…';
+}
+function newRound() {
+  S.enemies.forEach(e => {
+    if (e.hp <= 0) { e.intent = null; return; }
+    e.block = 0;
+    const raw = ENEMIES[e.key].ai(e);
+    const val = Math.round((raw.value || 0) * S.depthMult);
+    e.intent = { type: raw.type, value: val, hits: raw.hits || 1 };
+    e.intent.label = labelFor(e.intent);
+    if (raw.type === 'block') e.block += val;
+  });
+}
+function startPlayerTurn() {
+  S.player.block = 0;
+  S.player.energy = S.player.maxEnergy;
+  drawCards(5);
+}
+function drawCards(n) {
+  for (let k = 0; k < n; k++) {
+    if (S.hand.length >= 10) break;
+    if (S.drawPile.length === 0) {
+      if (S.discard.length === 0) break;
+      S.drawPile = shuffle(S.discard);
+      S.discard = [];
+    }
+    S.hand.push(S.drawPile.pop());
+  }
+}
+
+function onCardClick(i) {
+  if (SCREEN !== 'combat') return;
+  const inst = S.hand[i]; if (!inst) return;
+  const def = CARDS[inst.id];
+  if (def.cost > S.player.energy) return;          // can't afford
+  if (def.target === 'enemy') {
+    const live = livingIdx();
+    if (live.length === 1) playCard(i, live[0]);
+    else { pending = (pending === i ? null : i); render(); }
+  } else {
+    playCard(i, 0);
+  }
+}
+function onEnemyClick(ti) {
+  if (SCREEN !== 'combat') return;
+  if (pending === null) return;
+  const e = S.enemies[ti]; if (!e || e.hp <= 0) return;
+  const i = pending; pending = null;
+  playCard(i, ti);
+}
+function playCard(i, ti) {
+  const inst = S.hand[i]; if (!inst) return;
+  const def = CARDS[inst.id];
+  if (def.cost > S.player.energy) return;
+  S.player.energy -= def.cost;
+  S.hand.splice(i, 1);                 // remove before effect (effect may draw)
+  def.play(inst, ti);
+  if (def.exhaust) S.exhaust.push(inst); else S.discard.push(inst);
+  if (livingIdx().length === 0) { winBattle(); return; }
+  render();
+}
+
+function endTurn() {
+  if (SCREEN !== 'combat') return;
+  pending = null;
+  S.hand.forEach(c => S.discard.push(c));
+  S.hand = [];
+  enemyTurn();
+}
+function enemyTurn() {
+  S.enemies.forEach(e => {
+    if (e.hp <= 0 || !e.intent) return;
+    if (e.intent.type === 'attack') {
+      const per = Math.max(0, e.intent.value - e.chill);
+      for (let h = 0; h < (e.intent.hits || 1); h++) damagePlayer(per);
+    }
+    // block already applied at newRound; nothing else to do
+  });
+  S.enemies.forEach(e => { if (e.hp > 0) { e.chill = Math.max(0, e.chill - 1); e._t++; } });
+  if (S.player.hp <= 0) { RUN.hp = 0; loseRun(); return; }
+  newRound();
+  startPlayerTurn();
+  render();
+}
+function damagePlayer(n) {
+  let dmg = n;
+  if (S.player.block > 0) { const a = Math.min(S.player.block, dmg); S.player.block -= a; dmg -= a; }
+  S.player.hp = Math.max(0, S.player.hp - dmg);
+}
+
+function winBattle() {
+  RUN.hp = S.player.hp;
+  let ore = S.node.ore || 0;
+  if (hasRelic('rich_veins')) ore = Math.round(ore * 1.5);     // relic: +50% Ore
+  RUN.ore += ore;
+  if (S.node.type === 'boss') { victory(); return; }
+  showReward(false);
+}
+
+/* ============================================================
+   REWARDS
+   ============================================================ */
+function showReward(isTreasure) {
+  REWARD = { ids: shuffle(REWARD_POOL).slice(0, 3), treasure: isTreasure };
+  SCREEN = 'reward';
+  render();
+}
+function pickReward(i) {
+  RUN.deck.push({ id: REWARD.ids[i], upg: false });
+  advanceFloor();
+}
+function skipReward() { advanceFloor(); }
+
+/* ============================================================
+   CAMPFIRE
+   ============================================================ */
+function campHeal() {
+  RUN.hp = Math.min(RUN.maxHp, RUN.hp + Math.round(0.3 * RUN.maxHp));
+  advanceFloor();
+}
+function campUpgradeStart() { campMode = 'upgrade'; render(); }
+function campUpgrade(i) {
+  const c = RUN.deck[i];
+  if (c && !c.upg) { c.upg = true; advanceFloor(); }
+}
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+function eventChoice(i) {
+  evtResult = EVT.choices[i].run();
+  render();
+}
+function continueEvent() { advanceFloor(); }
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+function render() {
+  if (SCREEN === 'title') return renderTitle();
+  if (SCREEN === 'hub') return renderHub();
+  if (SCREEN === 'map') return renderMap();
+  if (SCREEN === 'combat') return renderCombat();
+  if (SCREEN === 'reward') return renderReward();
+  if (SCREEN === 'camp') return renderCamp();
+  if (SCREEN === 'event') return renderEvent();
+  if (SCREEN === 'victory') return renderVictory();
+  if (SCREEN === 'over') return renderOver();
+}
+
+function renderTitle() {
+  app().innerHTML = `
+    <div class="screen center">
+      <h1 class="logo">DEEP<span>WINTER</span></h1>
+      <p class="tagline">Snowed in. There's a mineshaft under the floor. Go down.</p>
+      <div class="meta-line">🪙 ${Math.floor(META.ore)} Ore banked · deepest depth reached: ${META.deepest}</div>
+      <button class="btn big" onclick="gotoHub()">🕯️ Enter the Mine</button>
+      <p class="hint">Turn-based card combat. Spend energy, attack, block, survive the boss.</p>
+    </div>`;
+}
+function startRun() { saveMeta(); newRun(1); }
+
+function renderHub() {
+  const rate = idleRate();
+  const perMin = (rate * 60);
+  const rateTxt = META.deepest > 0
+    ? `⚙️ The mine earns <b>${perMin.toFixed(1)} Ore/min</b> (idle, even while you're away)`
+    : `⚙️ Descend at least once to get the mine working.`;
+  const off = offlineGain > 0
+    ? `<div class="offline">💤 While you were away, the mine dug up <b>🪙 ${offlineGain}</b> Ore.</div>` : '';
+
+  // upgrade rows
+  const upgRows = Object.keys(UPG).map(key => {
+    const u = UPG[key]; const lvl = META[key] || 0;
+    const maxed = lvl >= u.max;
+    const c = maxed ? 0 : u.cost(lvl);
+    const can = !maxed && META.ore >= c;
+    return `
+      <div class="shop-row">
+        <div class="shop-ic">${u.emoji}</div>
+        <div class="shop-txt"><b>${u.name}</b> <span class="lvl">Lv ${lvl}${maxed ? ' (max)' : ''}</span>
+          <div class="shop-desc">${u.desc(lvl)}</div></div>
+        <button class="btn buy ${can ? '' : 'off'}" ${can ? `onclick="buyUpg('${key}')"` : 'disabled'}>
+          ${maxed ? 'Maxed' : '🪙 ' + c}</button>
+      </div>`;
+  }).join('');
+
+  // forge row
+  const fc = forgeCost();
+  const canForge = META.ore >= fc;
+  const forgeRow = `
+    <div class="shop-row">
+      <div class="shop-ic">🔨</div>
+      <div class="shop-txt"><b>Forge a Card</b> <span class="lvl">${forgedCount()} forged</span>
+        <div class="shop-desc">Permanently add a card to your starting deck.</div></div>
+      <button class="btn buy ${canForge ? '' : 'off'}" ${canForge ? '' : 'disabled'} onclick="openForge()">
+        ${'🪙 ' + fc}</button>
+    </div>`;
+
+  // relic rows
+  const relicRows = Object.keys(RELICS).map(id => {
+    const r = RELICS[id]; const owned = hasRelic(id);
+    const can = !owned && META.ore >= r.cost;
+    return `
+      <div class="shop-row ${owned ? 'owned' : ''}">
+        <div class="shop-ic">${r.emoji}</div>
+        <div class="shop-txt"><b>${r.name}</b> <div class="shop-desc">${r.desc}</div></div>
+        <button class="btn buy ${can ? '' : 'off'}" ${owned ? 'disabled' : (can ? `onclick="buyRelic('${id}')"` : 'disabled')}>
+          ${owned ? 'Owned' : '🪙 ' + r.cost}</button>
+      </div>`;
+  }).join('');
+
+  app().innerHTML = `
+    <div class="screen">
+      <div class="hub-top">
+        <div class="ore-big">🪙 <span id="oreCount">${Math.floor(META.ore)}</span></div>
+        <div class="rate">${rateTxt}</div>
+        <div class="meta-line">⛰️ Deepest depth: ${META.deepest} · ❤️ Run Max HP: ${50 + 8 * META.lantern}</div>
+      </div>
+      ${off}
+      <div class="descend-wrap">
+        <button class="btn big" onclick="startRun()">⛏️ Descend into the shaft</button>
+      </div>
+      <h2 class="shaft-h">The Shaft — spend Ore to dig deeper</h2>
+      <div class="shop">
+        ${upgRows}
+        ${forgeRow}
+        ${relicRows}
+      </div>
+      <div class="center"><button class="btn ghost" onclick="toTitle()">← Title</button></div>
+    </div>`;
+}
+
+/* forge picker overlay */
+function openForge() {
+  const fc = forgeCost();
+  if (META.ore < fc) return;
+  const cards = FORGE_POOL.map(id => {
+    const def = CARDS[id];
+    return `<div class="card ${def.type}" onclick="buyForge('${id}')">
+        <div class="card-cost">${def.cost}</div>
+        <div class="card-name">${esc(def.name)}</div>
+        <div class="card-desc">${def.desc({ id, upg: false })}</div>
+        <div class="card-foot">${def.type}</div>
+      </div>`;
+  }).join('');
+  app().innerHTML = `
+    <div class="screen center">
+      <h2>🔨 Forge a card into your deck — 🪙 ${fc}</h2>
+      <div class="reward-cards">${cards}</div>
+      <button class="btn ghost" onclick="renderHub()">Cancel</button>
+    </div>`;
+}
+
+function runHeader() {
+  return `<div class="runbar">
+    <span>⛰️ Depth ${RUN.depth}</span>
+    <span>🗺️ Floor ${Math.min(RUN.floorIndex + 1, RUN.map.length)}/${RUN.map.length}</span>
+    <span>❤️ ${RUN.hp}/${RUN.maxHp}</span>
+    <span>🪙 ${RUN.ore} Ore</span>
+  </div>`;
+}
+
+function renderMap() {
+  const floor = RUN.map[RUN.floorIndex];
+  const nodes = floor.map((n, i) => `
+    <button class="node node-${n.type}" onclick="chooseNode(${i})">
+      <div class="node-icon">${NODE_ICON[n.type]}</div>
+      <div class="node-name">${NODE_NAME[n.type]}</div>
+      ${n.ore ? `<div class="node-ore">up to 🪙 ${n.ore}</div>` : ''}
+    </button>`).join('');
+  app().innerHTML = `
+    <div class="screen">
+      ${runHeader()}
+      <h2 class="floor-title">${RUN.floorIndex === RUN.map.length - 1 ? 'The way down ends here…' : 'Choose your path down'}</h2>
+      <div class="nodes">${nodes}</div>
+    </div>`;
+}
+
+function renderCombat() {
+  const p = S.player;
+  const enemies = S.enemies.map((e, i) => {
+    const dead = e.hp <= 0;
+    const pct = dead ? 0 : Math.round(100 * e.hp / e.maxHp);
+    const badges = [];
+    if (e.block > 0) badges.push(`<span class="badge blk">🛡 ${e.block}</span>`);
+    if (e.chill > 0) badges.push(`<span class="badge chl">❄ ${e.chill}</span>`);
+    return `
+      <div class="enemy ${dead ? 'dead' : ''} ${pending !== null && !dead ? 'targetable' : ''}" onclick="onEnemyClick(${i})">
+        <div class="intent">${dead ? '' : e.intent ? e.intent.label : ''}</div>
+        <div class="enemy-emoji">${dead ? '💀' : e.emoji}</div>
+        <div class="enemy-name">${esc(e.name)}</div>
+        <div class="hpbar"><div class="hpfill foe" style="width:${pct}%"></div><span>${e.hp}/${e.maxHp}</span></div>
+        <div class="badges">${badges.join('')}</div>
+      </div>`;
+  }).join('');
+
+  const hand = S.hand.map((inst, i) => {
+    const def = CARDS[inst.id];
+    const aff = def.cost <= p.energy ? '' : 'unaffordable';
+    const sel = pending === i ? 'selected' : '';
+    return `
+      <div class="card ${def.type} ${aff} ${sel}" onclick="onCardClick(${i})">
+        <div class="card-cost">${def.cost}</div>
+        <div class="card-name">${esc(def.name)}${inst.upg ? ' <span class="up">+</span>' : ''}</div>
+        <div class="card-desc">${def.desc(inst)}</div>
+        <div class="card-foot">${def.type}</div>
+      </div>`;
+  }).join('');
+
+  const php = Math.round(100 * p.hp / p.maxHp);
+  app().innerHTML = `
+    <div class="screen combat">
+      ${runHeader()}
+      <div class="enemies">${enemies}</div>
+      ${pending !== null ? '<div class="target-hint">Pick a target ➜</div>' : ''}
+      <div class="player-row">
+        <div class="pstat energy">⚡ ${p.energy}/${p.maxEnergy}</div>
+        <div class="pstat hp">
+          <div class="hpbar big"><div class="hpfill" style="width:${php}%"></div><span>❤️ ${p.hp}/${p.maxHp}</span></div>
+        </div>
+        <div class="pstat block">🛡 ${p.block}</div>
+        <div class="pstat piles">🂠 ${S.drawPile.length} · 🗑 ${S.discard.length}</div>
+        <button class="btn end" onclick="endTurn()">End Turn ⏭</button>
+      </div>
+      <div class="hand">${hand}</div>
+    </div>`;
+}
+
+function renderReward() {
+  const cards = REWARD.ids.map((id, i) => {
+    const def = CARDS[id];
+    return `
+      <div class="card ${def.type}" onclick="pickReward(${i})">
+        <div class="card-cost">${def.cost}</div>
+        <div class="card-name">${esc(def.name)}</div>
+        <div class="card-desc">${def.desc({ id, upg: false })}</div>
+        <div class="card-foot">${def.type}</div>
+      </div>`;
+  }).join('');
+  app().innerHTML = `
+    <div class="screen center">
+      ${runHeader()}
+      <h2>${REWARD.treasure ? '💎 A pocket of ore — and a tool' : '⚔️ Victory! Take a card'}</h2>
+      <div class="reward-cards">${cards}</div>
+      <button class="btn ghost" onclick="skipReward()">Skip</button>
+    </div>`;
+}
+
+function renderCamp() {
+  if (campMode === 'upgrade') {
+    const list = RUN.deck.map((c, i) => {
+      const def = CARDS[c.id];
+      return `<button class="card mini ${c.upg ? 'done' : ''}" ${c.upg ? '' : `onclick="campUpgrade(${i})"`}>
+        <div class="card-name">${esc(def.name)}${c.upg ? ' +' : ''}</div>
+        <div class="card-desc">${def.desc({ id: c.id, upg: true })}</div>
+      </button>`;
+    }).join('');
+    app().innerHTML = `
+      <div class="screen">
+        ${runHeader()}
+        <h2>🔥 Upgrade which card?</h2>
+        <div class="deck-grid">${list}</div>
+      </div>`;
+    return;
+  }
+  const heal = Math.round(0.3 * RUN.maxHp);
+  app().innerHTML = `
+    <div class="screen center">
+      ${runHeader()}
+      <h2>🔥 Campfire</h2>
+      <p class="tagline">A moment of warmth before you press on.</p>
+      <div class="choices">
+        <button class="btn" onclick="campHeal()">💤 Rest — heal ${heal} HP</button>
+        <button class="btn" onclick="campUpgradeStart()">🔨 Upgrade a card</button>
+      </div>
+    </div>`;
+}
+
+function renderEvent() {
+  const body = evtResult === null
+    ? `<div class="choices">${EVT.choices.map((c, i) => `<button class="btn" onclick="eventChoice(${i})">${esc(c.label)}</button>`).join('')}</div>`
+    : `<p class="result">${esc(evtResult)}</p><button class="btn" onclick="continueEvent()">Continue ➜</button>`;
+  app().innerHTML = `
+    <div class="screen center">
+      ${runHeader()}
+      <h2>❓ ${esc(EVT.title)}</h2>
+      <p class="tagline">${esc(EVT.text)}</p>
+      ${body}
+    </div>`;
+}
+
+function renderVictory() {
+  app().innerHTML = `
+    <div class="screen center">
+      <h1 class="logo win">DEPTH ${RUN.depth} CLEARED</h1>
+      <p class="tagline">You banked 🪙 ${RUN.ore} Ore this run. Total: 🪙 ${META.ore}.</p>
+      <div class="choices">
+        <button class="btn big" onclick="descendAgain()">⬇️ Descend deeper (Depth ${RUN.depth + 1})</button>
+        <button class="btn ghost" onclick="gotoHub()">🏠 Back to the mine</button>
+      </div>
+    </div>`;
+}
+function descendAgain() { newRun(RUN.depth + 1); }
+function toTitle() { SCREEN = 'title'; render(); }
+
+function renderOver() {
+  app().innerHTML = `
+    <div class="screen center">
+      <h1 class="logo lose">YOU COLLAPSE</h1>
+      <p class="tagline">The mine hauls you up. You keep the 🪙 ${RUN.ore} Ore you banked (total 🪙 ${META.ore}).</p>
+      <div class="choices">
+        <button class="btn big" onclick="startRun()">⛏️ Try again</button>
+        <button class="btn ghost" onclick="gotoHub()">🏠 Back to the mine</button>
+      </div>
+    </div>`;
+}
+
+/* ---------- boot ---------- */
+window.addEventListener('DOMContentLoaded', () => {
+  loadMeta();
+  startIdle();
+  SCREEN = 'title';
+  render();
+});
+// save on exit so idle/offline timing stays accurate
+window.addEventListener('beforeunload', () => { try { saveMeta(); } catch (e) {} });

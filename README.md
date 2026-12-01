@@ -1,0 +1,54 @@
+# Deepwinter
+
+A single-player **idle roguelike deckbuilder**. You're snowed in, and there's an old mineshaft under the cabin floor — so you go down. Fight through a branching run of card battles, beat the boss, and bank Ore. Back at the Mine, the shaft keeps earning Ore while you're away — and you spend it down in the Shaft on upgrades that make the next descent deeper. See [DESIGN.md](DESIGN.md) for the full vision.
+
+Built with plain HTML, CSS, and JavaScript. **No install, no build step, no graphics card, works offline.**
+
+---
+
+## How to play on a fresh Debian VM
+
+1. Copy this whole folder onto the VM (clone the repo, or copy the files).
+2. Open **Firefox** (ships with the KDE Plasma desktop).
+3. Open the file `index.html` — either:
+   - double-click it in the file manager and choose "Open with Firefox", **or**
+   - in Firefox press `Ctrl+O` and pick `index.html`.
+4. That's it. Click **Descend** and play. The internet can be off.
+
+Your progress (banked Ore) is saved in the browser on the VM via `localStorage`.
+
+### Optional: run it from a little local server
+Not required, but if you prefer a `http://localhost` address (identical game):
+```bash
+cd deepwinter
+python3 -m http.server 8000
+# then open http://localhost:8000 in Firefox
+```
+
+---
+
+## How to play the game
+
+- Each turn you get **⚡3 energy** and a hand of cards.
+- **Attack** cards (red top) deal damage; **skill** cards (blue top) give block, draw, heal, etc.
+- Enemies show their **intent** (🗡 attack / 🛡 defend) above them — react before they strike.
+- **Block** (🛡) soaks damage but resets each turn. **Chill** (❄) weakens an enemy's next attack.
+- Clear the battle, pick a reward card, choose your path down the branching map, and beat the **boss** at the bottom.
+- Die and you're hauled back up — but you keep every Ore you banked. Then go deeper.
+
+---
+
+## What works right now (honest status)
+
+- ✅ Full card combat: energy, draw/discard/reshuffle, block, multi-hit and multi-target enemies, Chill.
+- ✅ A full run: branching map with battles, elites, campfires (rest / upgrade a card), treasure, events, and a boss.
+- ✅ Win/lose screens, Ore banking, and "descend deeper" with scaling difficulty.
+- ✅ **The Mine (idle):** Ore earns passively at a rate set by your deepest depth, including offline earnings (capped at 8h).
+- ✅ **The Shaft (upgrades):** hire miners (idle rate), reinforce the shaft (start deeper), deepen the lantern (+Max HP), forge cards into your starting deck, and buy relics (permanent passives).
+- 🚧 Not built yet: more cards/relics/events, sound, and the final art pass.
+
+---
+
+## Credits & AI use
+
+Game design and code by me, built with heavy help from **Claude (Anthropic)** — this is an out-of-competition, for-fun project, so AI did design and coding here, not just bug-checking. No third-party art, fonts, or sound are used yet (visuals are CSS + system emoji); any that get added later will be credited here.

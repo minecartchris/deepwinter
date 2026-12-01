@@ -1,0 +1,12 @@
+# Claude Code / editor tooling (not part of the game)
+.claude/
+
+# OS cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
