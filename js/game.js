@@ -77,10 +77,14 @@ function livingIdx() {
   S.enemies.forEach((e, i) => { if (e.hp > 0) out.push(i); });
   return out;
 }
+/* attack damage from the player, factoring Might (+flat), Weak (×0.75) and the target's Vulnerable (×1.5) */
 function fxDamage(ti, n) {
   const e = S.enemies[ti];
   if (!e || e.hp <= 0) return;
-  let dmg = n;
+  let dmg = n + (S.player.might || 0);
+  if (S.player.weak > 0) dmg = Math.floor(dmg * 0.75);
+  if (e.vuln > 0) dmg = Math.ceil(dmg * 1.5);
+  dmg = Math.max(0, dmg);
   if (e.block > 0) { const a = Math.min(e.block, dmg); e.block -= a; dmg -= a; }
   e.hp = Math.max(0, e.hp - dmg);
   if (dmg > 0) { pushFx({ ei: ti, text: '-' + dmg, cls: dmg >= 14 ? 'big' : 'dmg' }); e._flash = true; if (window.sfx) sfx.hit(); }
@@ -89,11 +93,32 @@ function fxDamage(ti, n) {
 function fxDamageAll(n, chill) {
   livingIdx().forEach(i => { fxDamage(i, n); if (chill) fxChill(i, chill); });
 }
+/* damage that ignores block and modifiers (poison ticks) */
+function fxPierce(ti, n) {
+  const e = S.enemies[ti];
+  if (!e || e.hp <= 0 || n <= 0) return;
+  e.hp = Math.max(0, e.hp - n);
+  pushFx({ ei: ti, text: '-' + n, cls: 'poison' }); e._flash = true;
+}
 function fxBlock(n) { S.player.block += n; if (window.sfx) sfx.block(); }
 function fxChill(ti, n) {
   const e = S.enemies[ti];
   if (e && e.hp > 0) { e.chill += n; pushFx({ ei: ti, text: '❄ +' + n, cls: 'chill' }); }
 }
+function fxPoison(ti, n) {
+  const e = S.enemies[ti];
+  if (e && e.hp > 0) { e.poison = (e.poison || 0) + n; pushFx({ ei: ti, text: '☠ +' + n, cls: 'poison' }); }
+}
+function fxVuln(ti, n) {
+  const e = S.enemies[ti];
+  if (e && e.hp > 0) { e.vuln = (e.vuln || 0) + n; pushFx({ ei: ti, text: '🎯 +' + n, cls: 'vuln' }); }
+}
+function fxWeaken(ti, n) {
+  const e = S.enemies[ti];
+  if (e && e.hp > 0) { e.weak = (e.weak || 0) + n; pushFx({ ei: ti, text: '💧 +' + n, cls: 'weak' }); }
+}
+function fxMight(n) { S.player.might = (S.player.might || 0) + n; pushFx({ player: true, text: '💪 +' + n, cls: 'heal' }); }
+function fxRegen(n) { S.player.regen = (S.player.regen || 0) + n; pushFx({ player: true, text: '✚ +' + n, cls: 'heal' }); }
 function fxDraw(n) { drawCards(n); }
 function fxHeal(n) {
   const before = S.player.hp;
@@ -101,6 +126,7 @@ function fxHeal(n) {
   const g = S.player.hp - before;
   if (g > 0) pushFx({ player: true, text: '+' + g, cls: 'heal' });
 }
+function fxEnergy(n) { S.player.energy += n; }
 
 /* ============================================================
    EVENT EFFECT HELPERS  (act on the current RUN)
@@ -350,17 +376,18 @@ function startCombat(node) {
   const enemies = node.encounter.map(key => {
     const base = ENEMIES[key];
     const hp = Math.round(base.hp * mult);
-    return { key, name: base.name, emoji: base.emoji, hp, maxHp: hp, block: 0, chill: 0, _t: 0, intent: null };
+    return { key, name: base.name, emoji: base.emoji, hp, maxHp: hp, block: 0, chill: 0, poison: 0, weak: 0, vuln: 0, _t: 0, intent: null };
   });
   const maxEnergy = 3 + (hasRelic('miners_grit') ? 1 : 0);      // relic: +1 energy
   S = {
-    player: { hp: RUN.hp, maxHp: RUN.maxHp, block: 0, energy: maxEnergy, maxEnergy: maxEnergy },
+    player: { hp: RUN.hp, maxHp: RUN.maxHp, block: 0, energy: maxEnergy, maxEnergy: maxEnergy, might: 0, weak: 0, vuln: 0, regen: 0 },
     enemies,
     drawPile: shuffle(RUN.deck),
     hand: [], discard: [], exhaust: [],
     depthMult: mult,
-    node,
+    node, turnNo: 0,
   };
+  if (hasRelic('whetstone')) S.player.might += 1;               // relic: start with +1 Might
   pending = null;
   newRound();          // set first intents
   startPlayerTurn();   // energy + draw
@@ -369,9 +396,15 @@ function startCombat(node) {
   render();
 }
 
-function labelFor(it) {
-  if (it.type === 'attack') return '🗡 ' + it.value + (it.hits > 1 ? '×' + it.hits : '');
+function effAtk(e) {   // an enemy's attack value after Weak
+  return e.weak > 0 ? Math.floor(e.intent.value * 0.75) : e.intent.value;
+}
+function labelFor(e) {
+  const it = e.intent;
+  if (it.type === 'attack') return '🗡 ' + effAtk(e) + (it.hits > 1 ? '×' + it.hits : '');
   if (it.type === 'block') return '🛡 ' + it.value;
+  if (it.type === 'debuff') return (it.stat === 'vuln' ? '🎯' : '💧') + ' ' + it.value;
+  if (it.type === 'buff') return '💪 ' + it.value;
   return '…';
 }
 function newRound() {
@@ -380,12 +413,14 @@ function newRound() {
     e.block = 0;
     const raw = ENEMIES[e.key].ai(e);
     const val = Math.round((raw.value || 0) * S.depthMult);
-    e.intent = { type: raw.type, value: val, hits: raw.hits || 1 };
-    e.intent.label = labelFor(e.intent);
+    e.intent = { type: raw.type, value: val, hits: raw.hits || 1, stat: raw.stat };
+    e.intent.label = labelFor(e);
     if (raw.type === 'block') e.block += val;
   });
 }
 function startPlayerTurn() {
+  S.turnNo++;
+  if (S.player.regen > 0) { fxHeal(S.player.regen); S.player.regen--; }
   S.player.block = 0;
   S.player.energy = S.player.maxEnergy;
   drawCards(5);
@@ -442,26 +477,49 @@ function endTurn() {
   pending = null;
   S.hand.forEach(c => S.discard.push(c));
   S.hand = [];
+  // player debuffs last until the end of the turn
+  if (S.player.weak > 0) S.player.weak--;
+  if (S.player.vuln > 0) S.player.vuln--;
   enemyTurn();
 }
 function enemyTurn() {
+  // poison ticks at the start of the enemies' turn
+  S.enemies.forEach(e => { if (e.hp > 0 && e.poison > 0) fxPierceEnemy(e); });
+  if (livingIdx().length === 0) { render(); flushFx(); winBattle(); return; }
+
   S.enemies.forEach(e => {
     if (e.hp <= 0 || !e.intent) return;
     if (e.intent.type === 'attack') {
-      const per = Math.max(0, e.intent.value - e.chill);
+      const per = Math.max(0, effAtk(e) - e.chill);
       for (let h = 0; h < (e.intent.hits || 1); h++) damagePlayer(per);
+    } else if (e.intent.type === 'debuff') {
+      if (e.intent.stat === 'vuln') { S.player.vuln += e.intent.value; pushFx({ player: true, text: '🎯 +' + e.intent.value, cls: 'vuln' }); }
+      else { S.player.weak += e.intent.value; pushFx({ player: true, text: '💧 +' + e.intent.value, cls: 'weak' }); }
+      S._phurt = true;
+    } else if (e.intent.type === 'buff') {
+      e.might = (e.might || 0) + e.intent.value;   // enemy strengthens (adds to its attacks)
     }
-    // block already applied at newRound; nothing else to do
   });
-  S.enemies.forEach(e => { if (e.hp > 0) { e.chill = Math.max(0, e.chill - 1); e._t++; } });
+  S.enemies.forEach(e => {
+    if (e.hp > 0) { e.chill = Math.max(0, e.chill - 1); if (e.weak > 0) e.weak--; if (e.vuln > 0) e.vuln--; e._t++; }
+  });
   if (S.player.hp <= 0) { RUN.hp = 0; flushFx(); loseRun(); return; }
   newRound();
   startPlayerTurn();
   render();
   flushFx();
 }
+/* poison tick helper */
+function fxPierceEnemy(e) {
+  const dmg = e.poison;
+  e.hp = Math.max(0, e.hp - dmg);
+  e.poison--;
+  const ti = S.enemies.indexOf(e);
+  pushFx({ ei: ti, text: '☠ ' + dmg, cls: 'poison' }); e._flash = true;
+}
 function damagePlayer(n) {
   let dmg = n;
+  if (S.player.vuln > 0) dmg = Math.ceil(dmg * 1.5);
   if (S.player.block > 0) { const a = Math.min(S.player.block, dmg); S.player.block -= a; dmg -= a; }
   S.player.hp = Math.max(0, S.player.hp - dmg);
   if (dmg > 0) {
