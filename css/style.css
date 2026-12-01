@@ -160,6 +160,12 @@ h2 { text-align: center; font-weight: 700; letter-spacing: .2px; }
 .enemy.targetable { cursor: crosshair; border-color: var(--blood); box-shadow: 0 0 18px rgba(255,86,104,.4); background: rgba(70,30,40,.3); }
 .enemy.targetable:hover { transform: translateY(-3px); background: rgba(90,35,48,.45); }
 .enemy.dead { opacity: .3; filter: grayscale(1); }
+.enemy.dying { animation: die .55s ease forwards; }
+@keyframes die {
+  0% { opacity: 1; transform: scale(1); filter: none; }
+  30% { opacity: 1; transform: scale(1.25) rotate(8deg); filter: brightness(2.2); }
+  100% { opacity: .3; transform: scale(.85); filter: grayscale(1); }
+}
 .enemy.hit { animation: enemyHit .32s ease; }
 @keyframes enemyHit {
   0% { transform: translateX(0); filter: brightness(2.4); }

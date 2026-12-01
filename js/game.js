@@ -87,6 +87,7 @@ function fxDamage(ti, n) {
   dmg = Math.max(0, dmg);
   if (e.block > 0) { const a = Math.min(e.block, dmg); e.block -= a; dmg -= a; }
   e.hp = Math.max(0, e.hp - dmg);
+  if (e.hp === 0 && !e._dead) { e._dead = true; e._justDied = true; }
   if (dmg > 0) { pushFx({ ei: ti, text: '-' + dmg, cls: dmg >= 14 ? 'big' : 'dmg' }); e._flash = true; if (window.sfx) sfx.hit(); }
   else if (n > 0) { pushFx({ ei: ti, text: '🛡', cls: 'chill' }); if (window.sfx) sfx.block(); }
 }
@@ -380,7 +381,8 @@ function advanceFloor() {
    COMBAT
    ============================================================ */
 function startCombat(node) {
-  const mult = foeMult();
+  // enemies scale with depth, and ramp up a little across a run's floors
+  const mult = foeMult() * (1 + 0.035 * RUN.floorIndex);
   const enemies = node.encounter.map(key => {
     const base = ENEMIES[key];
     const hp = Math.round(base.hp * mult);
@@ -524,6 +526,7 @@ function enemyTurn() {
 function fxPierceEnemy(e) {
   const dmg = e.poison;
   e.hp = Math.max(0, e.hp - dmg);
+  if (e.hp === 0 && !e._dead) { e._dead = true; e._justDied = true; }
   e.poison--;
   const ti = S.enemies.indexOf(e);
   pushFx({ ei: ti, text: '☠ ' + dmg, cls: 'poison' }); e._flash = true;
@@ -821,7 +824,7 @@ function renderCombat() {
     if (e.weak > 0) badges.push(`<span class="badge wea" title="Weak: deals 25% less">💧 ${e.weak}</span>`);
     if (e.chill > 0) badges.push(`<span class="badge chl" title="Chill: next attack weaker">❄ ${e.chill}</span>`);
     return `
-      <div class="enemy ${dead ? 'dead' : ''} ${e._flash ? 'hit' : ''} ${pending !== null && !dead ? 'targetable' : ''}" data-ei="${i}" onclick="onEnemyClick(${i})">
+      <div class="enemy ${dead ? 'dead' : ''} ${e._justDied ? 'dying' : ''} ${e._flash ? 'hit' : ''} ${pending !== null && !dead ? 'targetable' : ''}" data-ei="${i}" onclick="onEnemyClick(${i})">
         ${tnum}
         <div class="intent">${dead ? '' : e.intent ? e.intent.label : ''}</div>
         <div class="enemy-emoji">${dead ? '💀' : e.emoji}</div>
@@ -863,8 +866,8 @@ function renderCombat() {
       </div>
       <div class="hand">${hand}</div>
     </div>`;
-  // one-shot flags consumed by the hit/hurt animations
-  S.enemies.forEach(e => { e._flash = false; });
+  // one-shot flags consumed by the hit/hurt/death animations
+  S.enemies.forEach(e => { e._flash = false; e._justDied = false; });
   S._phurt = false;
 }
 
