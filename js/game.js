@@ -41,7 +41,7 @@ function esc(s) { return String(s).replace(/</g, '&lt;'); }
 
 /* ---------- save / load ---------- */
 function defaultMeta() {
-  return { ore: 0, deepest: 0, lastSeen: Date.now(), miners: 0, shaft: 0, lantern: 0, forged: [], relics: [] };
+  return { ore: 0, deepest: 0, lastSeen: Date.now(), miners: 0, shaft: 0, lantern: 0, satchel: 0, forgeBought: 0, relics: [], surface: [] };
 }
 function saveMeta() {
   META.lastSeen = Date.now();
@@ -56,9 +56,17 @@ function loadMeta() {
       if (m && typeof m.ore === 'number') META = Object.assign(defaultMeta(), m);
     }
   } catch (e) {}
-  // make sure arrays exist even on older saves
-  if (!Array.isArray(META.forged)) META.forged = [];
+  // make sure fields exist even on older saves
   if (!Array.isArray(META.relics)) META.relics = [];
+  if (!Array.isArray(META.surface)) META.surface = [];
+  if (typeof META.satchel !== 'number') META.satchel = 0;
+  // the deck now persists between runs; build it once, migrating old forged cards
+  if (!Array.isArray(META.deck)) {
+    META.deck = starterDeck();
+    if (Array.isArray(META.forged)) META.forged.forEach(id => { if (CARDS[id]) META.deck.push({ id: id, upg: false }); });
+  }
+  if (typeof META.forgeBought !== 'number') META.forgeBought = Array.isArray(META.forged) ? META.forged.length : 0;
+  delete META.forged;
 }
 
 /* ============================================================
@@ -113,9 +121,13 @@ function starterDeck() {
   for (let i = 0; i < 5; i++) d.push({ id: 'pick_swing', upg: false });
   for (let i = 0; i < 4; i++) d.push({ id: 'brace', upg: false });
   d.push({ id: 'dynamite', upg: false });
-  META.forged.forEach(id => d.push({ id: id, upg: false }));   // forged cards
   return d;
 }
+
+/* the deck persists in META and grows up to an upgradeable cap */
+function deckCap() { return 14 + 3 * (META.satchel || 0); }
+function deckCount() { return META.deck.length; }
+function canAddCard() { return META.deck.length < deckCap(); }
 
 function newRun(depth) {
   const maxHp = 50 + 8 * META.lantern + surfBonus('hp');        // deepen lantern + surface structures
@@ -123,7 +135,7 @@ function newRun(depth) {
     depth: depth,
     maxHp: maxHp, hp: maxHp,
     ore: 0,
-    deck: starterDeck(),
+    deck: META.deck,          // the persistent deck carries between runs
     map: null,
     floorIndex: 0,
     currentNode: null,
@@ -159,7 +171,7 @@ function loseRun() {
    THE MINE (idle) + THE SHAFT (upgrades)
    ============================================================ */
 function hasRelic(id) { return META.relics.indexOf(id) !== -1; }
-function forgedCount() { return META.forged.length; }
+function forgedCount() { return META.forgeBought || 0; }
 
 /* idle Ore per second = base x deepest depth x miner multiplier */
 function minerMult() { return 1 + 0.5 * META.miners; }
@@ -183,6 +195,11 @@ const UPG = {
     desc: l => `Max HP ${50 + 8 * l} → <b>${50 + 8 * (l + 1)}</b>`,
     cost: l => Math.round(120 * Math.pow(1.5, l)),
   },
+  satchel: {
+    name: 'Bigger Satchel', emoji: '🎒', max: 10,
+    desc: l => `Card limit ${14 + 3 * l} → <b>${14 + 3 * (l + 1)}</b>`,
+    cost: l => Math.round(130 * Math.pow(1.7, l)),
+  },
 };
 function forgeCost() { return Math.round(80 * Math.pow(1.35, forgedCount())); }
 
@@ -194,9 +211,11 @@ function buyUpg(key) {
   META.ore -= c; META[key] = lvl + 1; if (window.sfx) sfx.buy(); saveMeta(); refreshShop();
 }
 function buyForge(id) {
+  if (!canAddCard()) return;
   const c = forgeCost();
   if (META.ore < c) return;
-  META.ore -= c; META.forged.push(id); shopView = 'shop'; if (window.sfx) sfx.buy(); saveMeta(); refreshShop();
+  META.ore -= c; META.deck.push({ id: id, upg: false }); META.forgeBought++; shopView = 'shop';
+  if (window.sfx) sfx.buy(); saveMeta(); refreshShop();
 }
 function buyRelic(id) {
   if (hasRelic(id)) return;
@@ -471,7 +490,9 @@ function showReward(isTreasure) {
   render();
 }
 function pickReward(i) {
+  if (!canAddCard()) return;
   RUN.deck.push({ id: REWARD.ids[i], upg: false });
+  saveMeta();
   advanceFloor();
 }
 function skipReward() { advanceFloor(); }
@@ -486,8 +507,14 @@ function campHeal() {
 function campUpgradeStart() { campMode = 'upgrade'; render(); }
 function campUpgrade(i) {
   const c = RUN.deck[i];
-  if (c && !c.upg) { c.upg = true; advanceFloor(); }
+  if (c && !c.upg) { c.upg = true; saveMeta(); advanceFloor(); }
 }
+function campRemoveStart() { campMode = 'remove'; render(); }
+function campRemove(i) {
+  if (RUN.deck.length <= 5) return;      // keep a playable minimum
+  RUN.deck.splice(i, 1); saveMeta(); advanceFloor();
+}
+function campBack() { campMode = 'choose'; render(); }
 
 /* ============================================================
    EVENTS
@@ -553,14 +580,15 @@ function renderShopModal() {
 
   // forge row
   const fc = forgeCost();
-  const canForge = META.ore >= fc;
+  const deckFull = !canAddCard();
+  const canForge = !deckFull && META.ore >= fc;
   const forgeRow = `
     <div class="shop-row">
       <div class="shop-ic">🔨</div>
-      <div class="shop-txt"><b>Forge a Card</b> <span class="lvl">${forgedCount()} forged</span>
-        <div class="shop-desc">Permanently add a card to your starting deck.</div></div>
+      <div class="shop-txt"><b>Forge a Card</b> <span class="lvl">deck ${deckCount()}/${deckCap()}</span>
+        <div class="shop-desc">${deckFull ? 'Satchel full — expand it above.' : 'Permanently add a card to your deck.'}</div></div>
       <button class="btn buy ${canForge ? '' : 'off'}" ${canForge ? '' : 'disabled'} onclick="openForge()">
-        ${'🪙 ' + fc}</button>
+        ${deckFull ? 'Full' : '🪙 ' + fc}</button>
     </div>`;
 
   // relic rows
@@ -607,7 +635,7 @@ function renderShopModal() {
 
 /* forge: switch the workshop modal to the card picker */
 function openForge() {
-  if (META.ore < forgeCost()) return;
+  if (!canAddCard() || META.ore < forgeCost()) return;
   shopView = 'forge';
   renderShopModal();
 }
@@ -617,6 +645,7 @@ function runHeader() {
     <span>⛰️ Depth ${RUN.depth}</span>
     <span>🗺️ Floor ${Math.min(RUN.floorIndex + 1, RUN.map.length)}/${RUN.map.length}</span>
     <span>❤️ ${RUN.hp}/${RUN.maxHp}</span>
+    <span>🂠 ${deckCount()}/${deckCap()}</span>
     <span>🪙 ${RUN.ore} Ore</span>
   </div>`;
 }
@@ -691,21 +720,26 @@ function renderCombat() {
 }
 
 function renderReward() {
+  const full = !canAddCard();
   const cards = REWARD.ids.map((id, i) => {
     const def = CARDS[id];
     return `
-      <div class="card ${def.type}" onclick="pickReward(${i})">
+      <div class="card ${def.type} ${full ? 'unaffordable' : ''}" ${full ? '' : `onclick="pickReward(${i})"`}>
         <div class="card-cost">${def.cost}</div>
         <div class="card-name">${esc(def.name)}</div>
         <div class="card-desc">${def.desc({ id, upg: false })}</div>
         <div class="card-foot">${def.type}</div>
       </div>`;
   }).join('');
+  const note = full
+    ? `<p class="result">Your satchel is full (${deckCount()}/${deckCap()}). Expand it in the Workshop, or remove a card at a campfire.</p>`
+    : `<p class="hint">Satchel ${deckCount()}/${deckCap()}</p>`;
   app().innerHTML = `
     <div class="screen center">
       ${runHeader()}
       <h2>${REWARD.treasure ? '💎 A pocket of ore — and a tool' : '⚔️ Victory! Take a card'}</h2>
       <div class="reward-cards">${cards}</div>
+      ${note}
       <button class="btn ghost" onclick="skipReward()">Skip</button>
     </div>`;
 }
@@ -724,6 +758,26 @@ function renderCamp() {
         ${runHeader()}
         <h2>🔥 Upgrade which card?</h2>
         <div class="deck-grid">${list}</div>
+        <div class="center"><button class="btn ghost" onclick="campBack()">← Back</button></div>
+      </div>`;
+    return;
+  }
+  if (campMode === 'remove') {
+    const canRemove = RUN.deck.length > 5;
+    const list = RUN.deck.map((c, i) => {
+      const def = CARDS[c.id];
+      return `<button class="card mini ${canRemove ? '' : 'done'}" ${canRemove ? `onclick="campRemove(${i})"` : ''}>
+        <div class="card-name">${esc(def.name)}${c.upg ? ' +' : ''}</div>
+        <div class="card-desc">${def.desc({ id: c.id, upg: c.upg })}</div>
+      </button>`;
+    }).join('');
+    app().innerHTML = `
+      <div class="screen">
+        ${runHeader()}
+        <h2>🗑 Remove which card?</h2>
+        ${canRemove ? '<p class="hint">Thinning your deck makes the good cards come up more often.</p>' : '<p class="result">You can’t go below 5 cards.</p>'}
+        <div class="deck-grid">${list}</div>
+        <div class="center"><button class="btn ghost" onclick="campBack()">← Back</button></div>
       </div>`;
     return;
   }
@@ -736,6 +790,7 @@ function renderCamp() {
       <div class="choices">
         <button class="btn" onclick="campHeal()">💤 Rest — heal ${heal} HP</button>
         <button class="btn" onclick="campUpgradeStart()">🔨 Upgrade a card</button>
+        <button class="btn" onclick="campRemoveStart()">🗑 Remove a card</button>
       </div>
     </div>`;
 }

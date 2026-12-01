@@ -36,6 +36,8 @@ python3 -m http.server 8000
 - Press **B** for **build mode** — place decorations to make the place yours. Your layout is saved; **Remove** takes one back for a full refund. Some structures give **bonuses**: lanterns, torches, crates and pines raise your idle Ore rate; igloos and snowmen add Max HP for runs (shown on each palette item).
 - Toggle **sound** with the 🔊 button (top-right). All audio is synthesized, so there are no files and it works offline.
 
+Your **deck is permanent** — cards you take as rewards or forge stay with you across every run, up to a card limit you raise with the **Bigger Satchel** upgrade. Thin it out with **Remove a card** at a campfire to keep it sharp.
+
 **In a run** (the card battles):
 - Each turn you get **⚡3 energy** and a hand of cards.
 - **Attack** cards (red top) deal damage; **skill** cards (blue top) give block, draw, heal, etc.
@@ -52,7 +54,8 @@ python3 -m http.server 8000
 - ✅ A full run: branching map with battles, elites, campfires (rest / upgrade a card), treasure, events, and a boss.
 - ✅ Win/lose screens, Ore banking, and "descend deeper" with scaling difficulty.
 - ✅ **The Mine (idle):** Ore earns passively at a rate set by your deepest depth, including offline earnings (capped at 8h).
-- ✅ **The Shaft (upgrades):** hire miners (idle rate), reinforce the shaft (start deeper), deepen the lantern (+Max HP), forge cards into your starting deck, and buy relics (permanent passives).
+- ✅ **The Shaft (upgrades):** hire miners (idle rate), reinforce the shaft (start deeper), deepen the lantern (+Max HP), bigger satchel (raise the card cap), forge cards into your deck, and buy relics (permanent passives).
+- ✅ **A persistent deck:** cards carry over between runs and grow up to an upgradeable cap; curate it by upgrading or removing cards at campfires.
 - ✅ **The walkable Surface:** roam a snowy clearing with WASD/arrows; the Mine Shaft starts a run, the Workshop sells upgrades, and build mode lets you place and save decorations — some of which give idle-rate or Max-HP **bonuses**.
 - ✅ **Sound:** fully synthesized SFX (card plays, hits, blocks, buys, win/lose) plus a gentle wind ambience, with a mute toggle. No audio files, works offline.
 - 🚧 Not built yet: the final art pass, and more balance tuning.
