@@ -188,18 +188,18 @@ function buyUpg(key) {
   if (lvl >= u.max) return;
   const c = u.cost(lvl);
   if (META.ore < c) return;
-  META.ore -= c; META[key] = lvl + 1; saveMeta(); renderHub();
+  META.ore -= c; META[key] = lvl + 1; saveMeta(); refreshShop();
 }
 function buyForge(id) {
   const c = forgeCost();
   if (META.ore < c) return;
-  META.ore -= c; META.forged.push(id); saveMeta(); renderHub();
+  META.ore -= c; META.forged.push(id); shopView = 'shop'; saveMeta(); refreshShop();
 }
 function buyRelic(id) {
   if (hasRelic(id)) return;
   const c = RELICS[id].cost;
   if (META.ore < c) return;
-  META.ore -= c; META.relics.push(id); saveMeta(); renderHub();
+  META.ore -= c; META.relics.push(id); saveMeta(); refreshShop();
 }
 
 /* offline earnings since last save, capped at 8h */
@@ -498,7 +498,7 @@ function continueEvent() { advanceFloor(); }
    ============================================================ */
 function render() {
   if (SCREEN === 'title') return renderTitle();
-  if (SCREEN === 'hub') return renderHub();
+  if (SCREEN === 'hub') return startSurface();
   if (SCREEN === 'map') return renderMap();
   if (SCREEN === 'combat') return renderCombat();
   if (SCREEN === 'reward') return renderReward();
@@ -518,16 +518,17 @@ function renderTitle() {
       <p class="hint">Turn-based card combat. Spend energy, attack, block, survive the boss.</p>
     </div>`;
 }
-function startRun() { saveMeta(); newRun(1); }
+function startRun() { if (window.stopSurface) stopSurface(); saveMeta(); newRun(1); }
 
-function renderHub() {
+/* ---- the Workshop: the Shaft shop, now opened as a modal from the surface ---- */
+let shopOpen = false, shopView = 'shop';
+function openWorkshop() { shopOpen = true; shopView = 'shop'; renderShopModal(); }
+function closeWorkshop() { shopOpen = false; const m = document.getElementById('shopModal'); if (m) m.remove(); }
+function backToShop() { shopView = 'shop'; renderShopModal(); }
+function refreshShop() { if (shopOpen) renderShopModal(); }
+
+function renderShopModal() {
   const rate = idleRate();
-  const perMin = (rate * 60);
-  const rateTxt = META.deepest > 0
-    ? `⚙️ The mine earns <b>${perMin.toFixed(1)} Ore/min</b> (idle, even while you're away)`
-    : `⚙️ Descend at least once to get the mine working.`;
-  const off = offlineGain > 0
-    ? `<div class="offline">💤 While you were away, the mine dug up <b>🪙 ${offlineGain}</b> Ore.</div>` : '';
 
   // upgrade rows
   const upgRows = Object.keys(UPG).map(key => {
@@ -570,32 +571,8 @@ function renderHub() {
       </div>`;
   }).join('');
 
-  app().innerHTML = `
-    <div class="screen">
-      <div class="hub-top">
-        <div class="ore-big">🪙 <span id="oreCount">${Math.floor(META.ore)}</span></div>
-        <div class="rate">${rateTxt}</div>
-        <div class="meta-line">⛰️ Deepest depth: ${META.deepest} · ❤️ Run Max HP: ${50 + 8 * META.lantern}</div>
-      </div>
-      ${off}
-      <div class="descend-wrap">
-        <button class="btn big" onclick="startRun()">⛏️ Descend into the shaft</button>
-      </div>
-      <h2 class="shaft-h">The Shaft — spend Ore to dig deeper</h2>
-      <div class="shop">
-        ${upgRows}
-        ${forgeRow}
-        ${relicRows}
-      </div>
-      <div class="center"><button class="btn ghost" onclick="toTitle()">← Title</button></div>
-    </div>`;
-}
-
-/* forge picker overlay */
-function openForge() {
-  const fc = forgeCost();
-  if (META.ore < fc) return;
-  const cards = FORGE_POOL.map(id => {
+  // forge picker sub-view
+  const forgeCards = FORGE_POOL.map(id => {
     const def = CARDS[id];
     return `<div class="card ${def.type}" onclick="buyForge('${id}')">
         <div class="card-cost">${def.cost}</div>
@@ -604,12 +581,30 @@ function openForge() {
         <div class="card-foot">${def.type}</div>
       </div>`;
   }).join('');
-  app().innerHTML = `
-    <div class="screen center">
-      <h2>🔨 Forge a card into your deck — 🪙 ${fc}</h2>
-      <div class="reward-cards">${cards}</div>
-      <button class="btn ghost" onclick="renderHub()">Cancel</button>
+
+  const body = shopView === 'forge'
+    ? `<h3 class="shaft-h" style="margin:4px 0 12px">🔨 Forge a card into your deck — 🪙 ${fc}</h3>
+       <div class="reward-cards">${forgeCards}</div>
+       <div class="center"><button class="btn ghost" onclick="backToShop()">← Back</button></div>`
+    : `<div class="shop">${upgRows}${forgeRow}${relicRows}</div>`;
+
+  let m = document.getElementById('shopModal');
+  if (!m) { m = document.createElement('div'); m.id = 'shopModal'; app().appendChild(m); }
+  m.innerHTML = `
+    <div class="modal-backdrop" onclick="closeWorkshop()"></div>
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeWorkshop()" aria-label="Close">✕</button>
+      <h2>🔧 Workshop</h2>
+      <div class="rate">🪙 ${Math.floor(META.ore)} Ore${META.deepest > 0 ? ` · ${(rate * 60).toFixed(1)}/min idle` : ' · descend to start the mine'}</div>
+      ${body}
     </div>`;
+}
+
+/* forge: switch the workshop modal to the card picker */
+function openForge() {
+  if (META.ore < forgeCost()) return;
+  shopView = 'forge';
+  renderShopModal();
 }
 
 function runHeader() {
@@ -765,7 +760,7 @@ function renderVictory() {
     </div>`;
 }
 function descendAgain() { newRun(RUN.depth + 1); }
-function toTitle() { SCREEN = 'title'; render(); }
+function toTitle() { if (window.stopSurface) stopSurface(); SCREEN = 'title'; render(); }
 
 function renderOver() {
   app().innerHTML = `

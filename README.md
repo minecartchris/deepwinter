@@ -29,6 +29,13 @@ python3 -m http.server 8000
 
 ## How to play the game
 
+**On the surface** (your snowy clearing above the mine):
+- **Move** with **WASD** or the **arrow keys**.
+- Walk into the **Mine Shaft** and press **E** to descend on a run.
+- Walk into the **Workshop** (or click the Workshop button) and press **E** to spend Ore on upgrades.
+- Press **B** for **build mode** — place decorations (trees, snowmen, lanterns, igloos…) to make the place yours. Your layout is saved. Use **Remove** to take one back for a full refund.
+
+**In a run** (the card battles):
 - Each turn you get **⚡3 energy** and a hand of cards.
 - **Attack** cards (red top) deal damage; **skill** cards (blue top) give block, draw, heal, etc.
 - Enemies show their **intent** (🗡 attack / 🛡 defend) above them — react before they strike.
@@ -45,7 +52,8 @@ python3 -m http.server 8000
 - ✅ Win/lose screens, Ore banking, and "descend deeper" with scaling difficulty.
 - ✅ **The Mine (idle):** Ore earns passively at a rate set by your deepest depth, including offline earnings (capped at 8h).
 - ✅ **The Shaft (upgrades):** hire miners (idle rate), reinforce the shaft (start deeper), deepen the lantern (+Max HP), forge cards into your starting deck, and buy relics (permanent passives).
-- 🚧 Not built yet: more cards/relics/events, sound, and the final art pass.
+- ✅ **The walkable Surface:** roam a snowy clearing with WASD/arrows; the Mine Shaft starts a run, the Workshop sells upgrades, and build mode lets you place and save decorations.
+- 🚧 Not built yet: sound, and the final art pass. Surface buildings are cosmetic for now (a later pass could tie them to bonuses).
 
 ---
 
