@@ -41,7 +41,7 @@
     if (d.bonus.hp) return `<span class="pb hp">+${d.bonus.hp} ❤️</span>`;
     return '';
   }
-  function runMaxHp() { return 50 + 8 * META.lantern + window.surfaceBonus('hp'); }
+  function runMaxHp() { return 58 + 8 * META.lantern + window.surfaceBonus('hp'); }
   function rateText() { return META.deepest > 0 ? (idleRate() * 60).toFixed(1) + ' Ore/min' : 'idle after 1st descent'; }
   function refreshMeta() {
     const h = document.getElementById('surfHp'); if (h) h.textContent = runMaxHp();

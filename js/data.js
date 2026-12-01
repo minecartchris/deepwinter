@@ -14,11 +14,11 @@ const CARDS = {
   // --- starter deck ---
   pick_swing: {
     name: 'Pick Swing', cost: 1, type: 'attack', target: 'enemy', starter: true,
-    desc: i => `Deal <b>${i.upg ? 9 : 6}</b> damage.`,
-    play: (i, ti) => fxDamage(ti, i.upg ? 9 : 6),
+    desc: i => `Deal <b>${i.upg ? 10 : 7}</b> damage.`,
+    play: (i, ti) => fxDamage(ti, i.upg ? 10 : 7),
   },
   brace: {
-    name: 'Brace', cost: 1, type: 'skill', target: 'self', starter: true,
+    name: 'Brace', cost: 1, type: 'skill', target: 'self', starter: true, block: 5,
     desc: i => `Gain <b>${i.upg ? 8 : 5}</b> block.`,
     play: i => fxBlock(i.upg ? 8 : 5),
   },
@@ -40,7 +40,7 @@ const CARDS = {
     play: (i, ti) => { fxDamage(ti, 4); fxChill(ti, i.upg ? 3 : 2); },
   },
   deep_breath: {
-    name: 'Deep Breath', cost: 0, type: 'skill', target: 'self', rarity: 'common',
+    name: 'Deep Breath', cost: 0, type: 'skill', target: 'self', rarity: 'common', block: 3,
     desc: i => `Gain <b>${i.upg ? 5 : 3}</b> block. Exhaust.`,
     exhaust: true,
     play: i => fxBlock(i.upg ? 5 : 3),
@@ -51,7 +51,7 @@ const CARDS = {
     play: (i, ti) => fxDamage(ti, i.upg ? 14 : 10),
   },
   iron_brace: {
-    name: 'Iron Brace', cost: 1, type: 'skill', target: 'self', rarity: 'common',
+    name: 'Iron Brace', cost: 1, type: 'skill', target: 'self', rarity: 'common', block: 9,
     desc: i => `Gain <b>${i.upg ? 12 : 9}</b> block.`,
     play: i => fxBlock(i.upg ? 12 : 9),
   },
@@ -66,7 +66,7 @@ const CARDS = {
     play: i => fxDamageAll(3, i.upg ? 2 : 1),
   },
   second_wind: {
-    name: 'Second Wind', cost: 1, type: 'skill', target: 'none', rarity: 'common',
+    name: 'Second Wind', cost: 1, type: 'skill', target: 'none', rarity: 'common', block: 4,
     desc: i => `Gain <b>4</b> block and draw <b>${i.upg ? 2 : 1}</b>.`,
     play: i => { fxBlock(4); fxDraw(i.upg ? 2 : 1); },
   },
@@ -225,12 +225,12 @@ const ENEMIES = {
   },
   // bosses (rotate by depth)
   hoarfrost_warden: {
-    name: 'Hoarfrost Warden', emoji: '🛡️', hp: 68, boss: true,
+    name: 'Hoarfrost Warden', emoji: '🛡️', hp: 54, boss: true,
     ai: e => {
       const cycle = [
-        { type: 'attack', value: 10 },
-        { type: 'block', value: 12 },
-        { type: 'attack', value: 8, hits: 2 },
+        { type: 'attack', value: 9 },
+        { type: 'block', value: 10 },
+        { type: 'attack', value: 6, hits: 2 },
       ];
       return cycle[e._t % cycle.length];
     },

@@ -149,7 +149,7 @@ function evtAddCard() {
    RUN / META LIFECYCLE
    ============================================================ */
 function runMult() { return Math.pow(1.5, RUN.depth - 1); }     // ore scaling
-function foeMult() { return 1 + 0.35 * (RUN.depth - 1); }        // enemy hp/dmg scaling
+function foeMult() { return 1 + 0.25 * (RUN.depth - 1); }        // enemy hp/dmg scaling
 
 function starterDeck() {
   const d = [];
@@ -165,7 +165,7 @@ function deckCount() { return META.deck.length; }
 function canAddCard() { return META.deck.length < deckCap(); }
 
 function newRun(depth) {
-  const maxHp = 50 + 8 * META.lantern + surfBonus('hp');        // deepen lantern + surface structures
+  const maxHp = 58 + 8 * META.lantern + surfBonus('hp');        // deepen lantern + surface structures
   RUN = {
     depth: depth,
     maxHp: maxHp, hp: maxHp,
@@ -229,7 +229,7 @@ const UPG = {
   },
   lantern: {
     name: 'Deepen Lantern', emoji: '🏮', max: 12,
-    desc: l => `Max HP ${50 + 8 * l} → <b>${50 + 8 * (l + 1)}</b>`,
+    desc: l => `Max HP ${58 + 8 * l} → <b>${58 + 8 * (l + 1)}</b>`,
     cost: l => Math.round(120 * Math.pow(1.5, l)),
   },
   satchel: {
@@ -386,7 +386,7 @@ function advanceFloor() {
    ============================================================ */
 function startCombat(node) {
   // enemies scale with depth, and ramp up a little across a run's floors
-  const mult = foeMult() * (1 + 0.035 * RUN.floorIndex);
+  const mult = foeMult() * (1 + 0.02 * RUN.floorIndex);
   const enemies = node.encounter.map(key => {
     const base = ENEMIES[key];
     const hp = Math.round(base.hp * mult);
