@@ -813,6 +813,17 @@ function renderMap() {
     </div>`;
 }
 
+function incomingDamage() {   // total attack damage headed at the player this turn
+  let t = 0;
+  S.enemies.forEach(e => {
+    if (e.hp > 0 && e.intent && e.intent.type === 'attack') {
+      let per = Math.max(0, effAtk(e) - e.chill);
+      if (S.player.vuln > 0) per = Math.ceil(per * 1.5);
+      t += per * (e.intent.hits || 1);
+    }
+  });
+  return t;
+}
 function playerStatusBadges() {
   const p = S.player; const b = [];
   if (p.might > 0) b.push(`<span class="badge mig" title="Might: +${p.might} to attacks">💪 ${p.might}</span>`);
@@ -861,6 +872,10 @@ function renderCombat() {
   }).join('');
 
   const php = Math.round(100 * p.hp / p.maxHp);
+  const inc = incomingDamage();
+  const incEl = inc > 0
+    ? `<div class="pstat incoming ${inc > p.block ? 'danger' : 'safe'}" title="Damage headed your way this turn (vs your block)">🗡 ${inc}${p.block > 0 ? ' / 🛡' + p.block : ''}</div>`
+    : '';
   app().innerHTML = `
     <div class="screen combat">
       ${runHeader()}
@@ -872,6 +887,7 @@ function renderCombat() {
           <div class="hpbar big"><div class="hpfill" style="width:${php}%"></div><span>❤️ ${p.hp}/${p.maxHp}</span></div>
         </div>
         <div class="pstat block">🛡 ${p.block}</div>
+        ${incEl}
         <div class="pstat pstatus">${playerStatusBadges()}</div>
         <div class="pstat piles">🂠 ${S.drawPile.length} · 🗑 ${S.discard.length}</div>
         <button class="btn end" onclick="endTurn()">End Turn ⏭</button>
