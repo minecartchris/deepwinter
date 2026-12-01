@@ -15,17 +15,38 @@
 
   /* placeable decorations — cosmetic, full refund on remove */
   const DECOR = {
-    tree:    { emoji: '🌲', label: 'Pine',    cost: 8,  w: 46, h: 46, solid: true },
-    snowman: { emoji: '⛄', label: 'Snowman', cost: 12, w: 44, h: 46, solid: true },
+    lantern: { emoji: '🏮', label: 'Lantern', cost: 10, w: 30, h: 44, solid: false, bonus: { idle: 0.08 } },
+    torch:   { emoji: '🔥', label: 'Torch',   cost: 6,  w: 30, h: 42, solid: false, bonus: { idle: 0.06 } },
+    crate:   { emoji: '📦', label: 'Crate',   cost: 7,  w: 38, h: 38, solid: true,  bonus: { idle: 0.04 } },
+    tree:    { emoji: '🌲', label: 'Pine',    cost: 8,  w: 46, h: 46, solid: true,  bonus: { idle: 0.03 } },
+    igloo:   { emoji: '🛖', label: 'Igloo',   cost: 28, w: 62, h: 52, solid: true,  bonus: { hp: 4 } },
+    snowman: { emoji: '⛄', label: 'Snowman', cost: 12, w: 44, h: 46, solid: true,  bonus: { hp: 2 } },
     rock:    { emoji: '🪨', label: 'Rock',    cost: 5,  w: 42, h: 38, solid: true },
-    crate:   { emoji: '📦', label: 'Crate',   cost: 7,  w: 38, h: 38, solid: true },
-    igloo:   { emoji: '🛖', label: 'Igloo',   cost: 28, w: 62, h: 52, solid: true },
-    torch:   { emoji: '🔥', label: 'Torch',   cost: 6,  w: 30, h: 42, solid: false },
-    lantern: { emoji: '🏮', label: 'Lantern', cost: 10, w: 30, h: 44, solid: false },
     flag:    { emoji: '🚩', label: 'Flag',    cost: 6,  w: 30, h: 42, solid: false },
     bush:    { emoji: '🌿', label: 'Shrub',   cost: 4,  w: 36, h: 32, solid: false },
     sign:    { emoji: '🪧', label: 'Sign',    cost: 6,  w: 34, h: 40, solid: false },
   };
+
+  /* total bonus of a kind ('idle' as a fraction, 'hp' flat) from everything placed */
+  window.surfaceBonus = function (kind) {
+    let b = 0;
+    (META.surface || []).forEach(p => { const d = DECOR[p.t]; if (d && d.bonus && d.bonus[kind]) b += d.bonus[kind]; });
+    if (kind === 'idle') return Math.min(b, 1.5);   // cap at +150%
+    if (kind === 'hp') return Math.min(b, 60);
+    return b;
+  };
+  function bonusLabel(d) {
+    if (!d.bonus) return '';
+    if (d.bonus.idle) return `<span class="pb idle">+${Math.round(d.bonus.idle * 100)}% ⚙️</span>`;
+    if (d.bonus.hp) return `<span class="pb hp">+${d.bonus.hp} ❤️</span>`;
+    return '';
+  }
+  function runMaxHp() { return 50 + 8 * META.lantern + window.surfaceBonus('hp'); }
+  function rateText() { return META.deepest > 0 ? (idleRate() * 60).toFixed(1) + ' Ore/min' : 'idle after 1st descent'; }
+  function refreshMeta() {
+    const h = document.getElementById('surfHp'); if (h) h.textContent = runMaxHp();
+    const r = document.getElementById('surfRate'); if (r) r.textContent = rateText();
+  }
 
   /* module state */
   let on = false, raf = null;
@@ -60,19 +81,17 @@
 
   /* ---------- build the DOM shell ---------- */
   function buildShell() {
-    const lantern = 50 + 8 * META.lantern;
-    const rateTxt = META.deepest > 0 ? (idleRate() * 60).toFixed(1) + ' Ore/min' : 'mine idle after 1st descent';
     const off = (typeof offlineGain !== 'undefined' && offlineGain > 0)
       ? `<div class="offline surf-offline">💤 The mine dug up <b>🪙 ${offlineGain}</b> Ore while you were away.</div>` : '';
     const palette = Object.keys(DECOR).map(t => {
       const d = DECOR[t];
-      return `<button class="pal-item" data-decor="${t}"><span class="pe">${d.emoji}</span><span class="pl">${d.label}</span><span class="pc">🪙${d.cost}</span></button>`;
+      return `<button class="pal-item" data-decor="${t}"><span class="pe">${d.emoji}</span><span class="pl">${d.label}</span><span class="pc">🪙${d.cost}</span>${bonusLabel(d)}</button>`;
     }).join('');
 
     document.getElementById('app').innerHTML = `
       <div class="surface-hud">
         <div class="ore-big surf-ore">🪙 <span id="oreCount">${Math.floor(META.ore)}</span></div>
-        <div class="surf-meta">⛰️ Deepest depth ${META.deepest} · ❤️ ${lantern} HP · ⚙️ ${rateTxt}</div>
+        <div class="surf-meta">⛰️ Depth ${META.deepest} · ❤️ <span id="surfHp">${runMaxHp()}</span> HP · ⚙️ <span id="surfRate">${rateText()}</span></div>
         <div class="surf-controls"><b>WASD</b>/arrows move · <b>E</b> enter · <b>B</b> build</div>
       </div>
       ${off}
@@ -229,7 +248,7 @@
       if (el) {
         const i = +el.getAttribute('data-i');
         const p = META.surface[i];
-        if (p && DECOR[p.t]) { META.ore += DECOR[p.t].cost; META.surface.splice(i, 1); saveMeta(); updateOre(); renderBuildings(); }
+        if (p && DECOR[p.t]) { META.ore += DECOR[p.t].cost; META.surface.splice(i, 1); saveMeta(); updateOre(); refreshMeta(); renderBuildings(); if (window.sfx) sfx.remove(); }
       }
       return;
     }
@@ -237,7 +256,7 @@
     const d = DECOR[placing];
     if (META.ore < d.cost) { flashOre(); return; }
     META.ore -= d.cost; META.surface.push({ t: placing, x: Math.round(x), y: Math.round(y) });
-    saveMeta(); updateOre(); renderBuildings();
+    saveMeta(); updateOre(); refreshMeta(); renderBuildings(); if (window.sfx) sfx.place();
   }
 
   function updateOre() { const el = document.getElementById('oreCount'); if (el) el.textContent = Math.floor(META.ore); }

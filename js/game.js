@@ -75,13 +75,13 @@ function fxDamage(ti, n) {
   let dmg = n;
   if (e.block > 0) { const a = Math.min(e.block, dmg); e.block -= a; dmg -= a; }
   e.hp = Math.max(0, e.hp - dmg);
-  if (dmg > 0) { pushFx({ ei: ti, text: '-' + dmg, cls: dmg >= 14 ? 'big' : 'dmg' }); e._flash = true; }
-  else if (n > 0) { pushFx({ ei: ti, text: '🛡', cls: 'chill' }); }
+  if (dmg > 0) { pushFx({ ei: ti, text: '-' + dmg, cls: dmg >= 14 ? 'big' : 'dmg' }); e._flash = true; if (window.sfx) sfx.hit(); }
+  else if (n > 0) { pushFx({ ei: ti, text: '🛡', cls: 'chill' }); if (window.sfx) sfx.block(); }
 }
 function fxDamageAll(n, chill) {
   livingIdx().forEach(i => { fxDamage(i, n); if (chill) fxChill(i, chill); });
 }
-function fxBlock(n) { S.player.block += n; }
+function fxBlock(n) { S.player.block += n; if (window.sfx) sfx.block(); }
 function fxChill(ti, n) {
   const e = S.enemies[ti];
   if (e && e.hp > 0) { e.chill += n; pushFx({ ei: ti, text: '❄ +' + n, cls: 'chill' }); }
@@ -118,7 +118,7 @@ function starterDeck() {
 }
 
 function newRun(depth) {
-  const maxHp = 50 + 8 * META.lantern;                          // deepen lantern
+  const maxHp = 50 + 8 * META.lantern + surfBonus('hp');        // deepen lantern + surface structures
   RUN = {
     depth: depth,
     maxHp: maxHp, hp: maxHp,
@@ -142,6 +142,7 @@ function victory() {
   META.ore += RUN.ore;
   META.deepest = Math.max(META.deepest, RUN.depth);
   saveMeta();
+  if (window.sfx) sfx.win();
   SCREEN = 'victory';
   render();
 }
@@ -149,6 +150,7 @@ function loseRun() {
   META.ore += RUN.ore;                 // generous: you keep everything you banked
   META.deepest = Math.max(META.deepest, RUN.depth);
   saveMeta();
+  if (window.sfx) sfx.lose();
   SCREEN = 'over';
   render();
 }
@@ -161,7 +163,8 @@ function forgedCount() { return META.forged.length; }
 
 /* idle Ore per second = base x deepest depth x miner multiplier */
 function minerMult() { return 1 + 0.5 * META.miners; }
-function idleRate() { return 0.05 * (META.deepest || 0) * minerMult(); }
+function surfBonus(kind) { return (window.surfaceBonus ? surfaceBonus(kind) : 0); }
+function idleRate() { return 0.05 * (META.deepest || 0) * minerMult() * (1 + surfBonus('idle')); }
 
 /* upgrade definitions (cost + effect scale by current level) */
 const UPG = {
@@ -188,18 +191,18 @@ function buyUpg(key) {
   if (lvl >= u.max) return;
   const c = u.cost(lvl);
   if (META.ore < c) return;
-  META.ore -= c; META[key] = lvl + 1; saveMeta(); refreshShop();
+  META.ore -= c; META[key] = lvl + 1; if (window.sfx) sfx.buy(); saveMeta(); refreshShop();
 }
 function buyForge(id) {
   const c = forgeCost();
   if (META.ore < c) return;
-  META.ore -= c; META.forged.push(id); shopView = 'shop'; saveMeta(); refreshShop();
+  META.ore -= c; META.forged.push(id); shopView = 'shop'; if (window.sfx) sfx.buy(); saveMeta(); refreshShop();
 }
 function buyRelic(id) {
   if (hasRelic(id)) return;
   const c = RELICS[id].cost;
   if (META.ore < c) return;
-  META.ore -= c; META.relics.push(id); saveMeta(); refreshShop();
+  META.ore -= c; META.relics.push(id); if (window.sfx) sfx.buy(); saveMeta(); refreshShop();
 }
 
 /* offline earnings since last save, capped at 8h */
@@ -405,6 +408,7 @@ function playCard(i, ti) {
   const def = CARDS[inst.id];
   if (def.cost > S.player.energy) return;
   S.player.energy -= def.cost;
+  if (window.sfx) sfx.card(def.type);
   S.hand.splice(i, 1);                 // remove before effect (effect may draw)
   def.play(inst, ti);
   if (def.exhaust) S.exhaust.push(inst); else S.discard.push(inst);
@@ -444,6 +448,7 @@ function damagePlayer(n) {
   if (dmg > 0) {
     pushFx({ player: true, text: '-' + dmg, cls: dmg >= 10 ? 'big' : 'dmg' });
     S._phurt = true;
+    if (window.sfx) sfx.hurt();
     if (dmg >= 8 && window.shakeScreen) shakeScreen();
   }
 }
@@ -518,7 +523,7 @@ function renderTitle() {
       <p class="hint">Turn-based card combat. Spend energy, attack, block, survive the boss.</p>
     </div>`;
 }
-function startRun() { if (window.stopSurface) stopSurface(); saveMeta(); newRun(1); }
+function startRun() { if (window.sfx) sfx.descend(); if (window.stopSurface) stopSurface(); saveMeta(); newRun(1); }
 
 /* ---- the Workshop: the Shaft shop, now opened as a modal from the surface ---- */
 let shopOpen = false, shopView = 'shop';

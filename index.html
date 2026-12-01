@@ -8,11 +8,13 @@
 </head>
 <body>
   <canvas id="snow" aria-hidden="true"></canvas>
+  <button id="muteBtn" onclick="toggleMute()" title="Mute / unmute" aria-label="Mute or unmute sound">🔊</button>
   <div id="app"></div>
   <div id="fx" aria-hidden="true"></div>
   <!-- classic scripts (no modules) so it runs straight from file:// -->
   <script src="js/data.js"></script>
   <script src="js/fx.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/surface.js"></script>
   <script src="js/game.js"></script>
 </body>
