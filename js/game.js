@@ -19,11 +19,16 @@ const app = () => document.getElementById('app');
 
 /* queue a floating number; flushed once the DOM is rendered */
 function pushFx(f) { pendingFx.push(f); }
+const FX_COLOR = { dmg: '#ffd7c8', big: '#ff8a7a', poison: '#9fe08a', chill: '#bfe8ff', heal: '#8ff0b5', vuln: '#ffb579', weak: '#c3a9ff' };
 function flushFx() {
   if (!window.spawnFloatAt) { pendingFx = []; return; }
   pendingFx.forEach(f => {
     const el = f.player ? document.getElementById('playerCard') : document.querySelector('[data-ei="' + f.ei + '"]');
-    if (el) spawnFloatAt(el, f.text, f.cls);
+    if (!el) return;
+    spawnFloatAt(el, f.text, f.cls);
+    if (!f.player && window.spawnParticlesAt && (f.cls === 'dmg' || f.cls === 'big' || f.cls === 'poison')) {
+      spawnParticlesAt(el, FX_COLOR[f.cls] || '#fff', f.cls === 'big' ? 10 : 6);
+    }
   });
   pendingFx = [];
 }
@@ -623,6 +628,24 @@ function render() {
 function renderTitle() {
   app().innerHTML = `
     <div class="screen center">
+      <svg class="hero" viewBox="0 0 400 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="rgba(255,170,80,.75)"/>
+            <stop offset="100%" stop-color="rgba(255,170,80,0)"/>
+          </radialGradient>
+        </defs>
+        <polygon points="-10,150 80,54 180,150" fill="#18233c"/>
+        <polygon points="230,150 330,66 410,150" fill="#18233c"/>
+        <polygon points="110,150 215,30 325,150" fill="#263a63"/>
+        <polygon points="215,30 192,62 238,62" fill="#d6ecff"/>
+        <polygon points="130,54 118,74 142,74" fill="#cfe8ff"/>
+        <rect y="140" width="400" height="12" fill="#0d1424"/>
+        <ellipse cx="208" cy="142" rx="30" ry="15" fill="url(#glow)"/>
+        <path d="M188,150 L188,118 Q208,100 228,118 L228,150 Z" fill="#090d16"/>
+        <rect x="205" y="120" width="6" height="7" rx="1" fill="#ffce5e"/>
+        <circle cx="208" cy="124" r="3.2" fill="#ffe09a"/>
+      </svg>
       <h1 class="logo">DEEP<span>WINTER</span></h1>
       <p class="tagline">Snowed in. There's a mineshaft under the floor. Go down.</p>
       <div class="meta-line">🪙 ${Math.floor(META.ore)} Ore · ⛰️ depth ${META.deepest}${META.stats.runsWon > 0 ? ` · 🏆 ${META.stats.runsWon} bosses beaten` : ''}</div>
@@ -866,7 +889,8 @@ function renderCombat() {
       <div class="enemy ${dead ? 'dead' : ''} ${e._justDied ? 'dying' : ''} ${e._flash ? 'hit' : ''} ${pending !== null && !dead ? 'targetable' : ''}" data-ei="${i}" onclick="onEnemyClick(${i})">
         ${tnum}
         <div class="intent">${dead ? '' : e.intent ? e.intent.label : ''}</div>
-        <div class="enemy-emoji">${dead ? '💀' : e.emoji}</div>
+        <div class="enemy-emoji ${dead ? '' : 'bob'}" style="animation-delay:${(i * 0.35).toFixed(2)}s">${dead ? '💀' : e.emoji}</div>
+        <div class="enemy-shadow"></div>
         <div class="enemy-name">${esc(e.name)}</div>
         <div class="hpbar"><div class="hpfill foe" style="width:${pct}%"></div><span>${e.hp}/${e.maxHp}</span></div>
         <div class="badges">${badges.join('')}</div>

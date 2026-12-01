@@ -67,6 +67,26 @@
     setTimeout(() => d.remove(), 1000);
   };
 
+  /* ---------- hit particles ---------- */
+  window.spawnParticlesAt = function (el, color, n) {
+    const fx = document.getElementById('fx');
+    if (!fx || !el || reduce) return;
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height * 0.4;
+    n = n || 6;
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const ang = Math.random() * Math.PI * 2, dist = 18 + Math.random() * 36;
+      p.style.left = cx + 'px'; p.style.top = cy + 'px';
+      p.style.background = color || '#ffffff';
+      p.style.setProperty('--dx', (Math.cos(ang) * dist) + 'px');
+      p.style.setProperty('--dy', (Math.sin(ang) * dist) + 'px');
+      fx.appendChild(p);
+      setTimeout(() => p.remove(), 520);
+    }
+  };
+
   /* ---------- screen shake ---------- */
   let shakeT = null;
   window.shakeScreen = function () {
