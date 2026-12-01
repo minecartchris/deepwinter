@@ -13,8 +13,20 @@ let SCREEN = 'title';
 let pending = null;       // hand index awaiting an enemy target
 let REWARD = null;        // { ids:[...], treasure:bool }
 let EVT = null, evtResult = null, campMode = 'choose';
+let pendingFx = [];      // queued floating numbers, flushed after each render
 
 const app = () => document.getElementById('app');
+
+/* queue a floating number; flushed once the DOM is rendered */
+function pushFx(f) { pendingFx.push(f); }
+function flushFx() {
+  if (!window.spawnFloatAt) { pendingFx = []; return; }
+  pendingFx.forEach(f => {
+    const el = f.player ? document.getElementById('playerCard') : document.querySelector('[data-ei="' + f.ei + '"]');
+    if (el) spawnFloatAt(el, f.text, f.cls);
+  });
+  pendingFx = [];
+}
 
 /* ---------- small utilities ---------- */
 function rint(n) { return Math.floor(Math.random() * n); }
@@ -63,14 +75,24 @@ function fxDamage(ti, n) {
   let dmg = n;
   if (e.block > 0) { const a = Math.min(e.block, dmg); e.block -= a; dmg -= a; }
   e.hp = Math.max(0, e.hp - dmg);
+  if (dmg > 0) { pushFx({ ei: ti, text: '-' + dmg, cls: dmg >= 14 ? 'big' : 'dmg' }); e._flash = true; }
+  else if (n > 0) { pushFx({ ei: ti, text: '🛡', cls: 'chill' }); }
 }
 function fxDamageAll(n, chill) {
   livingIdx().forEach(i => { fxDamage(i, n); if (chill) fxChill(i, chill); });
 }
 function fxBlock(n) { S.player.block += n; }
-function fxChill(ti, n) { const e = S.enemies[ti]; if (e && e.hp > 0) e.chill += n; }
+function fxChill(ti, n) {
+  const e = S.enemies[ti];
+  if (e && e.hp > 0) { e.chill += n; pushFx({ ei: ti, text: '❄ +' + n, cls: 'chill' }); }
+}
 function fxDraw(n) { drawCards(n); }
-function fxHeal(n) { S.player.hp = Math.min(S.player.maxHp, S.player.hp + n); }
+function fxHeal(n) {
+  const before = S.player.hp;
+  S.player.hp = Math.min(S.player.maxHp, S.player.hp + n);
+  const g = S.player.hp - before;
+  if (g > 0) pushFx({ player: true, text: '+' + g, cls: 'heal' });
+}
 
 /* ============================================================
    EVENT EFFECT HELPERS  (act on the current RUN)
@@ -386,8 +408,10 @@ function playCard(i, ti) {
   S.hand.splice(i, 1);                 // remove before effect (effect may draw)
   def.play(inst, ti);
   if (def.exhaust) S.exhaust.push(inst); else S.discard.push(inst);
-  if (livingIdx().length === 0) { winBattle(); return; }
-  render();
+  const won = livingIdx().length === 0;
+  if (!won) render();
+  flushFx();
+  if (won) { winBattle(); return; }
 }
 
 function endTurn() {
@@ -407,15 +431,21 @@ function enemyTurn() {
     // block already applied at newRound; nothing else to do
   });
   S.enemies.forEach(e => { if (e.hp > 0) { e.chill = Math.max(0, e.chill - 1); e._t++; } });
-  if (S.player.hp <= 0) { RUN.hp = 0; loseRun(); return; }
+  if (S.player.hp <= 0) { RUN.hp = 0; flushFx(); loseRun(); return; }
   newRound();
   startPlayerTurn();
   render();
+  flushFx();
 }
 function damagePlayer(n) {
   let dmg = n;
   if (S.player.block > 0) { const a = Math.min(S.player.block, dmg); S.player.block -= a; dmg -= a; }
   S.player.hp = Math.max(0, S.player.hp - dmg);
+  if (dmg > 0) {
+    pushFx({ player: true, text: '-' + dmg, cls: dmg >= 10 ? 'big' : 'dmg' });
+    S._phurt = true;
+    if (dmg >= 8 && window.shakeScreen) shakeScreen();
+  }
 }
 
 function winBattle() {
@@ -616,7 +646,7 @@ function renderCombat() {
     if (e.block > 0) badges.push(`<span class="badge blk">🛡 ${e.block}</span>`);
     if (e.chill > 0) badges.push(`<span class="badge chl">❄ ${e.chill}</span>`);
     return `
-      <div class="enemy ${dead ? 'dead' : ''} ${pending !== null && !dead ? 'targetable' : ''}" onclick="onEnemyClick(${i})">
+      <div class="enemy ${dead ? 'dead' : ''} ${e._flash ? 'hit' : ''} ${pending !== null && !dead ? 'targetable' : ''}" data-ei="${i}" onclick="onEnemyClick(${i})">
         <div class="intent">${dead ? '' : e.intent ? e.intent.label : ''}</div>
         <div class="enemy-emoji">${dead ? '💀' : e.emoji}</div>
         <div class="enemy-name">${esc(e.name)}</div>
@@ -644,7 +674,7 @@ function renderCombat() {
       ${runHeader()}
       <div class="enemies">${enemies}</div>
       ${pending !== null ? '<div class="target-hint">Pick a target ➜</div>' : ''}
-      <div class="player-row">
+      <div class="player-row ${S._phurt ? 'hurt' : ''}" id="playerCard">
         <div class="pstat energy">⚡ ${p.energy}/${p.maxEnergy}</div>
         <div class="pstat hp">
           <div class="hpbar big"><div class="hpfill" style="width:${php}%"></div><span>❤️ ${p.hp}/${p.maxHp}</span></div>
@@ -655,6 +685,9 @@ function renderCombat() {
       </div>
       <div class="hand">${hand}</div>
     </div>`;
+  // one-shot flags consumed by the hit/hurt animations
+  S.enemies.forEach(e => { e._flash = false; });
+  S._phurt = false;
 }
 
 function renderReward() {

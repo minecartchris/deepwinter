@@ -76,11 +76,32 @@ const CARDS = {
     exhaust: true,
     play: i => fxHeal(i.upg ? 8 : 5),
   },
+  frostbite: {
+    name: 'Frostbite', cost: 1, type: 'attack', target: 'enemy', rarity: 'common',
+    desc: i => `Deal <b>3</b> and apply <b>${i.upg ? 4 : 3}</b> Chill.`,
+    play: (i, ti) => { fxDamage(ti, 3); fxChill(ti, i.upg ? 4 : 3); },
+  },
+  shatter: {
+    name: 'Shatter', cost: 1, type: 'attack', target: 'enemy', rarity: 'uncommon',
+    desc: i => `Deal <b>6</b>. If the target is Chilled, deal <b>${i.upg ? 16 : 12}</b> instead.`,
+    play: (i, ti) => { const e = S.enemies[ti]; fxDamage(ti, (e && e.chill > 0) ? (i.upg ? 16 : 12) : 6); },
+  },
+  overcharge: {
+    name: 'Overcharge', cost: 2, type: 'attack', target: 'enemy', rarity: 'uncommon',
+    desc: i => `Deal <b>4</b> damage <b>${i.upg ? 4 : 3}</b> times.`,
+    play: (i, ti) => { for (let k = 0; k < (i.upg ? 4 : 3); k++) fxDamage(ti, 4); },
+  },
+  kindling: {
+    name: 'Kindling', cost: 1, type: 'skill', target: 'self', rarity: 'common', exhaust: true,
+    desc: i => `Heal <b>${i.upg ? 8 : 5}</b> and draw <b>1</b>. Exhaust.`,
+    play: i => { fxHeal(i.upg ? 8 : 5); fxDraw(1); },
+  },
 };
 
 const REWARD_POOL = [
   'lantern_oil', 'ice_spike', 'deep_breath', 'heavy_pick',
   'iron_brace', 'cave_in', 'frost_nova', 'second_wind', 'warm_coal',
+  'frostbite', 'shatter', 'overcharge', 'kindling',
 ];
 
 /* ---------- ENEMIES ----------
@@ -102,6 +123,12 @@ const ENEMIES = {
     ai: e => (e._t % 3 === 2)
       ? ({ type: 'block', value: 6, label: '🛡 6' })
       : ({ type: 'attack', value: 4, label: '🗡 4' }),
+  },
+  blizzard_hound: {
+    name: 'Blizzard Hound', emoji: '🐺', hp: 16,
+    ai: e => (e._t % 3 === 2)
+      ? ({ type: 'block', value: 6, label: '🛡 6' })
+      : ({ type: 'attack', value: 5, hits: 2, label: '🗡 5×2' }),
   },
   pebble_golem: {
     name: 'Pebble Golem', emoji: '🪨', hp: 24,
@@ -138,6 +165,8 @@ const ENCOUNTERS = {
     ['snow_wisp', 'snow_wisp'],
     ['frost_sprite', 'icicle_bat'],
     ['pebble_golem'],
+    ['blizzard_hound'],
+    ['frost_sprite', 'blizzard_hound'],
   ],
   elite: [
     ['frost_troll'],
@@ -159,7 +188,7 @@ const RELICS = {
 };
 
 /* ---------- FORGE (cards you can permanently add to your starting deck) ---------- */
-const FORGE_POOL = ['lantern_oil', 'ice_spike', 'iron_brace', 'heavy_pick', 'cave_in'];
+const FORGE_POOL = ['lantern_oil', 'ice_spike', 'iron_brace', 'heavy_pick', 'cave_in', 'frostbite', 'shatter'];
 
 /* ---------- EVENTS ----------
    choices call effect helpers; each returns a short result line.
