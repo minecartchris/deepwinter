@@ -371,6 +371,26 @@ h2 { text-align: center; font-weight: 700; letter-spacing: .2px; }
 .pal-foot .btn { margin: 0; padding: 7px 16px; }
 .pal-remove.sel { color: var(--blood); border-color: var(--blood); }
 
+/* ---------- deck viewer + help modal ---------- */
+#infoModal { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.card-ct {
+  position: absolute; top: -10px; right: -10px; width: 30px; height: 24px; z-index: 2;
+  background: var(--ledge2); border: 1px solid var(--line2); color: var(--frost);
+  border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800;
+}
+.deck-view { max-height: 62vh; overflow-y: auto; }
+.rb-deck { cursor: pointer; }
+.rb-deck:hover { color: var(--frost); text-decoration: underline; }
+.gloss-h { text-align: left; color: var(--ice); font-size: 15px; margin: 18px 0 6px; }
+.help-p { text-align: left; color: var(--dim); font-size: 14px; line-height: 1.6; margin: 0; }
+.help-p b { color: var(--frost); }
+.gloss-list { display: flex; flex-direction: column; gap: 7px; }
+.gloss { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--dim); text-align: left; }
+.gloss b { color: var(--frost); }
+.gloss .ge { font-size: 18px; width: 24px; text-align: center; flex: 0 0 auto; }
+.btn.danger { color: var(--blood); }
+.btn.danger:hover { border-color: var(--blood); }
+
 /* ---------- workshop modal ---------- */
 #shopModal { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .modal-backdrop { position: absolute; inset: 0; background: rgba(4,8,16,.72); }

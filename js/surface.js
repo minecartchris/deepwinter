@@ -107,7 +107,12 @@
           </div>
         </div>
       </div>
-      <div class="center"><button class="btn ghost" onclick="openWorkshop()">🔧 Workshop</button><button class="btn ghost" onclick="toTitle()">← Title</button></div>
+      <div class="center">
+        <button class="btn ghost" onclick="openWorkshop()">🔧 Workshop</button>
+        <button class="btn ghost" onclick="openDeck()">🂠 Deck</button>
+        <button class="btn ghost" onclick="openHelp()">❔ Help</button>
+        <button class="btn ghost" onclick="toTitle()">← Title</button>
+      </div>
     `;
 
     wrap = document.getElementById('surfWrap');

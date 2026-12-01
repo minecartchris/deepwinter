@@ -617,6 +617,10 @@ function renderTitle() {
       <p class="tagline">Snowed in. There's a mineshaft under the floor. Go down.</p>
       <div class="meta-line">🪙 ${Math.floor(META.ore)} Ore banked · deepest depth reached: ${META.deepest}</div>
       <button class="btn big" onclick="gotoHub()">🕯️ Enter the Mine</button>
+      <div class="choices">
+        <button class="btn ghost" onclick="openHelp()">How to play</button>
+        <button class="btn ghost" onclick="openDeck()">Your deck</button>
+      </div>
       <p class="hint">Turn-based card combat. Spend energy, attack, block, survive the boss.</p>
     </div>`;
 }
@@ -710,12 +714,70 @@ function openForge() {
   renderShopModal();
 }
 
+/* ---------- info modals: deck viewer + help/settings ---------- */
+function closeInfo() { const m = document.getElementById('infoModal'); if (m) m.remove(); }
+function infoModal(title, bodyHTML) {
+  let m = document.getElementById('infoModal');
+  if (!m) { m = document.createElement('div'); m.id = 'infoModal'; app().appendChild(m); }
+  m.innerHTML = `
+    <div class="modal-backdrop" onclick="closeInfo()"></div>
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeInfo()" aria-label="Close">✕</button>
+      <h2>${title}</h2>
+      ${bodyHTML}
+    </div>`;
+}
+function openDeck() {
+  const groups = {};
+  META.deck.forEach(c => { const k = c.id + '|' + (c.upg ? 1 : 0); (groups[k] = groups[k] || { id: c.id, upg: c.upg, n: 0 }).n++; });
+  const list = Object.values(groups)
+    .sort((a, b) => (CARDS[a.id].type + a.id).localeCompare(CARDS[b.id].type + b.id))
+    .map(g => {
+      const def = CARDS[g.id];
+      return `<div class="card ${def.type}">
+        <div class="card-cost">${def.cost}</div>
+        ${g.n > 1 ? `<div class="card-ct">×${g.n}</div>` : ''}
+        <div class="card-name">${esc(def.name)}${g.upg ? ' <span class="up">+</span>' : ''}</div>
+        <div class="card-desc">${def.desc({ id: g.id, upg: g.upg })}</div>
+        <div class="card-foot">${def.type}</div>
+      </div>`;
+    }).join('');
+  infoModal(`🂠 Your Deck — ${deckCount()}/${deckCap()} cards`, `<div class="reward-cards deck-view">${list}</div>`);
+}
+function openHelp() {
+  const gloss = [
+    ['💪', 'Might', 'Adds to the damage of each of your attacks.'],
+    ['💧', 'Weak', "That fighter's attacks deal 25% less."],
+    ['🎯', 'Vulnerable', 'That fighter takes 50% more attack damage.'],
+    ['☠', 'Poison', 'Loses that much HP at the start of its turn (ignores block), then drops by 1.'],
+    ['❄', 'Chill', "Reduces an enemy's next attack."],
+    ['✚', 'Regen', 'Heal that much at the start of your turn.'],
+    ['🛡', 'Block', 'Soaks damage this turn, then resets.'],
+  ].map(([e, n, d]) => `<div class="gloss"><span class="ge">${e}</span><span><b>${n}</b> — ${d}</span></div>`).join('');
+  infoModal('How to play', `
+    <p class="tagline">Descend the mine, win card battles, and bank Ore. Spend it at the Workshop and build up your surface. Your deck and all progress are permanent.</p>
+    <h3 class="gloss-h">Combat</h3>
+    <p class="help-p">Each turn you get ⚡3 energy and draw 5 cards. Play cards by clicking or pressing <b>1–9</b>, then <b>End Turn (E)</b>. Enemies show their intent above them — react with attacks and block. Clear the floors and beat the boss at the bottom.</p>
+    <h3 class="gloss-h">Surface</h3>
+    <p class="help-p">Move with <b>WASD / arrows</b>. Walk into the Mine Shaft (<b>E</b>) to descend, the Workshop (<b>E</b>) to buy upgrades, and press <b>B</b> to build. Some structures boost your idle Ore or Max HP.</p>
+    <h3 class="gloss-h">Statuses</h3>
+    <div class="gloss-list">${gloss}</div>
+    <div class="center" style="margin-top:20px"><button class="btn ghost danger" onclick="resetSave()">🗑 Reset all progress</button></div>
+  `);
+}
+function resetSave() {
+  if (!confirm('Erase ALL progress — Ore, deck, upgrades, relics and your surface? This cannot be undone.')) return;
+  try { localStorage.removeItem('deepwinter_meta'); } catch (e) {}
+  if (window.stopSurface) stopSurface();
+  location.reload();
+}
+
 function runHeader() {
   return `<div class="runbar">
     <span>⛰️ Depth ${RUN.depth}</span>
     <span>🗺️ Floor ${Math.min(RUN.floorIndex + 1, RUN.map.length)}/${RUN.map.length}</span>
     <span>❤️ ${RUN.hp}/${RUN.maxHp}</span>
-    <span>🂠 ${deckCount()}/${deckCap()}</span>
+    <span class="rb-deck" onclick="openDeck()" title="View your deck">🂠 ${deckCount()}/${deckCap()}</span>
     <span>🪙 ${RUN.ore} Ore</span>
   </div>`;
 }
