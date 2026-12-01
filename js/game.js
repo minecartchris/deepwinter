@@ -746,8 +746,11 @@ function playerStatusBadges() {
 }
 function renderCombat() {
   const p = S.player;
+  let liveN = 0;
   const enemies = S.enemies.map((e, i) => {
     const dead = e.hp <= 0;
+    if (!dead) liveN++;
+    const tnum = (pending !== null && !dead) ? `<div class="tnum">${liveN}</div>` : '';
     const pct = dead ? 0 : Math.round(100 * e.hp / e.maxHp);
     const badges = [];
     if (e.block > 0) badges.push(`<span class="badge blk">🛡 ${e.block}</span>`);
@@ -757,6 +760,7 @@ function renderCombat() {
     if (e.chill > 0) badges.push(`<span class="badge chl" title="Chill: next attack weaker">❄ ${e.chill}</span>`);
     return `
       <div class="enemy ${dead ? 'dead' : ''} ${e._flash ? 'hit' : ''} ${pending !== null && !dead ? 'targetable' : ''}" data-ei="${i}" onclick="onEnemyClick(${i})">
+        ${tnum}
         <div class="intent">${dead ? '' : e.intent ? e.intent.label : ''}</div>
         <div class="enemy-emoji">${dead ? '💀' : e.emoji}</div>
         <div class="enemy-name">${esc(e.name)}</div>
@@ -772,6 +776,7 @@ function renderCombat() {
     return `
       <div class="card ${def.type} ${aff} ${sel}" onclick="onCardClick(${i})">
         <div class="card-cost">${def.cost}</div>
+        ${i < 9 ? `<div class="card-key">${i + 1}</div>` : ''}
         <div class="card-name">${esc(def.name)}${inst.upg ? ' <span class="up">+</span>' : ''}</div>
         <div class="card-desc">${def.desc(inst)}</div>
         <div class="card-foot">${def.type}</div>
@@ -783,7 +788,7 @@ function renderCombat() {
     <div class="screen combat">
       ${runHeader()}
       <div class="enemies">${enemies}</div>
-      ${pending !== null ? '<div class="target-hint">Pick a target ➜</div>' : ''}
+      ${pending !== null ? '<div class="target-hint">Pick a target (click or press its number) · Esc to cancel</div>' : ''}
       <div class="player-row ${S._phurt ? 'hurt' : ''}" id="playerCard">
         <div class="pstat energy">⚡ ${p.energy}/${p.maxEnergy}</div>
         <div class="pstat hp">
@@ -915,6 +920,21 @@ function renderOver() {
       </div>
     </div>`;
 }
+
+/* ---------- keyboard controls in combat ---------- */
+function combatKey(e) {
+  if (SCREEN !== 'combat') return;
+  const k = e.key;
+  if (k >= '1' && k <= '9') {
+    const n = +k - 1;
+    if (pending !== null) { const live = livingIdx(); if (live[n] !== undefined) onEnemyClick(live[n]); }
+    else onCardClick(n);
+    e.preventDefault(); return;
+  }
+  if (k === 'e' || k === 'E' || k === 'Enter' || k === ' ') { endTurn(); e.preventDefault(); return; }
+  if (k === 'Escape' && pending !== null) { pending = null; render(); e.preventDefault(); }
+}
+window.addEventListener('keydown', combatKey);
 
 /* ---------- boot ---------- */
 window.addEventListener('DOMContentLoaded', () => {
