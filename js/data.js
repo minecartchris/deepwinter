@@ -153,6 +153,33 @@ const CARDS = {
     desc: i => `Gain <b>${i.upg ? 2 : 1}</b> energy. Exhaust.`,
     play: i => fxEnergy(i.upg ? 2 : 1),
   },
+
+  // --- rare power cards ---
+  reap: {
+    name: 'Reap', cost: 2, type: 'attack', target: 'enemy', rarity: 'rare',
+    desc: i => `Deal <b>${i.upg ? 20 : 16}</b> damage.`,
+    play: (i, ti) => fxDamage(ti, i.upg ? 20 : 16),
+  },
+  bulwark: {
+    name: 'Bulwark', cost: 2, type: 'skill', target: 'self', rarity: 'rare', block: 16,
+    desc: i => `Gain <b>${i.upg ? 20 : 16}</b> block.`,
+    play: i => fxBlock(i.upg ? 20 : 16),
+  },
+  lifedrain: {
+    name: 'Lifedrain', cost: 2, type: 'attack', target: 'enemy', rarity: 'rare',
+    desc: i => `Deal <b>8</b> and heal <b>${i.upg ? 8 : 6}</b>.`,
+    play: (i, ti) => { fxDamage(ti, 8); fxHeal(i.upg ? 8 : 6); },
+  },
+  avalanche: {
+    name: 'Avalanche', cost: 2, type: 'attack', target: 'all', rarity: 'rare',
+    desc: i => `Deal <b>${i.upg ? 12 : 9}</b> and <b>2</b> Chill to ALL.`,
+    play: i => fxDamageAll(i.upg ? 12 : 9, 2),
+  },
+  rampage: {
+    name: 'Rampage', cost: 1, type: 'attack', target: 'enemy', rarity: 'uncommon',
+    desc: i => `Deal <b>5</b> and gain <b>${i.upg ? 2 : 1}</b> Might.`,
+    play: (i, ti) => { fxDamage(ti, 5); fxMight(i.upg ? 2 : 1); },
+  },
 };
 
 const REWARD_POOL = [
@@ -161,6 +188,7 @@ const REWARD_POOL = [
   'frostbite', 'shatter', 'overcharge', 'kindling',
   'venom_pick', 'toxic_cloud', 'detonate', 'expose', 'bash',
   'hamstring', 'sharpen', 'war_cry', 'mend', 'siphon', 'surge',
+  'reap', 'bulwark', 'lifedrain', 'avalanche', 'rampage',
 ];
 
 /* ---------- ENEMIES ----------
@@ -304,6 +332,7 @@ const RELICS = {
   quick_draw: { name: 'Quick Hands', emoji: '🧤', desc: 'Draw 1 extra card each turn.', cost: 300 },
   field_kit: { name: 'Field Kit', emoji: '🩹', desc: 'Heal 5 at the start of each combat.', cost: 200 },
   lucky_coin: { name: 'Lucky Coin', emoji: '🍀', desc: '+25% Ore from battles.', cost: 220 },
+  ration: { name: 'Iron Ration', emoji: '🥩', desc: '+12 Max HP.', cost: 240 },
 };
 
 /* ---------- FORGE (cards you can permanently add to your starting deck) ---------- */

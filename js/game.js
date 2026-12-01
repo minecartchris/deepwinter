@@ -165,7 +165,7 @@ function deckCount() { return META.deck.length; }
 function canAddCard() { return META.deck.length < deckCap(); }
 
 function newRun(depth) {
-  const maxHp = 58 + 8 * META.lantern + surfBonus('hp');        // deepen lantern + surface structures
+  const maxHp = 58 + 8 * META.lantern + surfBonus('hp') + (hasRelic('ration') ? 12 : 0);  // lantern + surface + relic
   RUN = {
     depth: depth,
     maxHp: maxHp, hp: maxHp,
@@ -174,6 +174,7 @@ function newRun(depth) {
     map: null,
     floorIndex: 0,
     currentNode: null,
+    chosenPath: {},
   };
   RUN.map = generateMap();
   // reinforce shaft: skip the first floors on the opening descent
@@ -351,6 +352,7 @@ function chooseNode(idx) {
   if (SCREEN !== 'map') return;
   const node = RUN.map[RUN.floorIndex][idx];
   RUN.currentNode = node;
+  RUN.chosenPath[RUN.floorIndex] = idx;
   switch (node.type) {
     case 'battle':
     case 'elite':
@@ -798,19 +800,33 @@ function runHeader() {
 }
 
 function renderMap() {
-  const floor = RUN.map[RUN.floorIndex];
-  const nodes = floor.map((n, i) => `
-    <button class="node node-${n.type}" onclick="chooseNode(${i})">
-      <div class="node-icon">${NODE_ICON[n.type]}</div>
-      <div class="node-name">${NODE_NAME[n.type]}</div>
-      ${n.ore ? `<div class="node-ore">up to 🪙 ${n.ore}</div>` : ''}
-    </button>`).join('');
+  const cur = RUN.floorIndex;
+  const last = RUN.map.length - 1;
+  const rows = RUN.map.map((floor, f) => {
+    const state = f < cur ? 'done' : (f === cur ? 'current' : 'future');
+    const nodes = floor.map((n, i) => {
+      const chosen = state === 'done' && RUN.chosenPath[f] === i;
+      const base = `mnode node-${n.type} ${chosen ? 'chosen' : (state === 'done' ? 'faded' : '')}`;
+      if (state === 'current') {
+        return `<button class="mnode node-${n.type} live" onclick="chooseNode(${i})" title="${NODE_NAME[n.type]}${n.ore ? ' · up to ' + n.ore + ' Ore' : ''}">
+          <span class="mn-ic">${NODE_ICON[n.type]}</span>
+          <span class="mn-name">${NODE_NAME[n.type]}</span></button>`;
+      }
+      return `<div class="${base}" title="${NODE_NAME[n.type]}"><span class="mn-ic">${NODE_ICON[n.type]}</span></div>`;
+    }).join('');
+    return `<div class="map-floor ${state}">
+      <div class="map-flabel">${f === last ? 'Boss' : 'Floor ' + (f + 1)}</div>
+      <div class="map-row">${nodes}</div>
+    </div>`;
+  }).join('');
   app().innerHTML = `
     <div class="screen">
       ${runHeader()}
-      <h2 class="floor-title">${RUN.floorIndex === RUN.map.length - 1 ? 'The way down ends here…' : 'Choose your path down'}</h2>
-      <div class="nodes">${nodes}</div>
+      <h2 class="floor-title">${cur === last ? 'The way down ends here…' : 'Choose your path down'}</h2>
+      <div class="run-map">${rows}</div>
     </div>`;
+  const live = document.querySelector('.map-floor.current');
+  if (live) live.scrollIntoView({ block: 'center' });
 }
 
 function incomingDamage() {   // total attack damage headed at the player this turn
