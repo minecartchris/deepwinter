@@ -39,26 +39,28 @@ python3 -m http.server 8000
 Your **deck is permanent** — cards you take as rewards or forge stay with you across every run, up to a card limit you raise with the **Bigger Satchel** upgrade. Thin it out with **Remove a card** at a campfire to keep it sharp.
 
 **In a run** (the card battles):
-- Each turn you get **⚡3 energy** and a hand of cards.
-- **Attack** cards (red top) deal damage; **skill** cards (blue top) give block, draw, heal, etc.
-- Enemies show their **intent** (🗡 attack / 🛡 defend) above them — react before they strike.
-- **Block** (🛡) soaks damage but resets each turn. **Chill** (❄) weakens an enemy's next attack.
-- Clear the battle, pick a reward card, choose your path down the branching map, and beat the **boss** at the bottom.
-- Die and you're hauled back up — but you keep every Ore you banked. Then go deeper.
+- Each turn you get **⚡3 energy** and a hand of cards. Play with the mouse or press **1–9**; **E** (or Space) ends your turn.
+- **Attack** cards (red top) deal damage; **skill** cards (blue top) give block, draw, heal, buffs, etc.
+- Enemies show their **intent** above them, and an **incoming-damage** readout tells you how much to block.
+- **Status effects:** Might (+your attack damage), Weak (−25% attacks), Vulnerable (+50% damage taken), Poison (ticks each turn, ignores block), Chill (weakens the next attack), Regen (heal each turn). The **How to play** screen has the full glossary.
+- Clear the battle, pick a reward card, choose your path down the branching map, and beat the **boss** at the bottom (bosses rotate as you go deeper).
+- Die and you're hauled back up — but you keep every Ore you banked, and your deck. Then go deeper.
 
 ---
 
 ## What works right now (honest status)
 
-- ✅ Full card combat: energy, draw/discard/reshuffle, block, multi-hit and multi-target enemies, Chill.
-- ✅ A full run: branching map with battles, elites, campfires (rest / upgrade a card), treasure, events, and a boss.
-- ✅ Win/lose screens, Ore banking, and "descend deeper" with scaling difficulty.
+- ✅ Full card combat: energy, draw/discard/reshuffle, block, multi-hit/multi-target enemies, keyboard controls, and an incoming-damage readout.
+- ✅ **Status effects:** Might, Weak, Vulnerable, Poison, Chill and Regen, used by cards, enemies and relics — ~35 cards and a dozen enemy types in all.
+- ✅ A full run: branching map with battles, elites, campfires (rest / upgrade / remove a card), treasure, events, and **three bosses that rotate by depth**.
+- ✅ Win/lose screens, Ore banking, and "descend deeper" with difficulty that scales by depth and ramps across a run.
+- ✅ A **deck viewer**, a **How-to-play** screen with a status glossary, **stats tracking** (bosses beaten, foes slain…), and a reset-progress option.
 - ✅ **The Mine (idle):** Ore earns passively at a rate set by your deepest depth, including offline earnings (capped at 8h).
 - ✅ **The Shaft (upgrades):** hire miners (idle rate), reinforce the shaft (start deeper), deepen the lantern (+Max HP), bigger satchel (raise the card cap), forge cards into your deck, and buy relics (permanent passives).
 - ✅ **A persistent deck:** cards carry over between runs and grow up to an upgradeable cap; curate it by upgrading or removing cards at campfires.
 - ✅ **The walkable Surface:** roam a snowy clearing with WASD/arrows; the Mine Shaft starts a run, the Workshop sells upgrades, and build mode lets you place and save decorations — some of which give idle-rate or Max-HP **bonuses**.
 - ✅ **Sound:** fully synthesized SFX (card plays, hits, blocks, buys, win/lose) plus a gentle wind ambience, with a mute toggle. No audio files, works offline.
-- 🚧 Not built yet: the final art pass, and more balance tuning.
+- 🚧 Not built yet: a final hand-drawn art pass (visuals are CSS + emoji), and further balance tuning.
 
 ---
 
