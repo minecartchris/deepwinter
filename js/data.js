@@ -96,12 +96,71 @@ const CARDS = {
     desc: i => `Heal <b>${i.upg ? 8 : 5}</b> and draw <b>1</b>. Exhaust.`,
     play: i => { fxHeal(i.upg ? 8 : 5); fxDraw(1); },
   },
+
+  // --- status cards ---
+  venom_pick: {
+    name: 'Venom Pick', cost: 1, type: 'attack', target: 'enemy', rarity: 'common',
+    desc: i => `Deal <b>4</b> and apply <b>${i.upg ? 4 : 3}</b> Poison.`,
+    play: (i, ti) => { fxDamage(ti, 4); fxPoison(ti, i.upg ? 4 : 3); },
+  },
+  toxic_cloud: {
+    name: 'Toxic Cloud', cost: 1, type: 'skill', target: 'all', rarity: 'uncommon',
+    desc: i => `Apply <b>${i.upg ? 5 : 4}</b> Poison to ALL enemies.`,
+    play: i => livingIdx().forEach(ti => fxPoison(ti, i.upg ? 5 : 4)),
+  },
+  detonate: {
+    name: 'Detonate', cost: 1, type: 'attack', target: 'enemy', rarity: 'uncommon',
+    desc: i => `Deal <b>${i.upg ? 6 : 4}</b> plus <b>2×</b> the target's Poison.`,
+    play: (i, ti) => { const e = S.enemies[ti]; const p = e ? (e.poison || 0) : 0; fxDamage(ti, (i.upg ? 6 : 4) + p * 2); },
+  },
+  expose: {
+    name: 'Expose', cost: 0, type: 'skill', target: 'enemy', rarity: 'common',
+    desc: i => `Apply <b>${i.upg ? 3 : 2}</b> Vulnerable.`,
+    play: (i, ti) => fxVuln(ti, i.upg ? 3 : 2),
+  },
+  bash: {
+    name: 'Bash', cost: 2, type: 'attack', target: 'enemy', rarity: 'common',
+    desc: i => `Deal <b>${i.upg ? 11 : 8}</b> and apply <b>2</b> Vulnerable.`,
+    play: (i, ti) => { fxDamage(ti, i.upg ? 11 : 8); fxVuln(ti, 2); },
+  },
+  hamstring: {
+    name: 'Hamstring', cost: 1, type: 'attack', target: 'enemy', rarity: 'common',
+    desc: i => `Deal <b>5</b> and apply <b>${i.upg ? 2 : 1}</b> Weak.`,
+    play: (i, ti) => { fxDamage(ti, 5); fxWeaken(ti, i.upg ? 2 : 1); },
+  },
+  sharpen: {
+    name: 'Sharpen', cost: 1, type: 'skill', target: 'self', rarity: 'uncommon',
+    desc: i => `Gain <b>${i.upg ? 3 : 2}</b> Might.`,
+    play: i => fxMight(i.upg ? 3 : 2),
+  },
+  war_cry: {
+    name: 'War Cry', cost: 1, type: 'skill', target: 'self', rarity: 'common',
+    desc: i => `Gain <b>1</b> Might and draw <b>${i.upg ? 2 : 1}</b>.`,
+    play: i => { fxMight(1); fxDraw(i.upg ? 2 : 1); },
+  },
+  mend: {
+    name: 'Mend', cost: 1, type: 'skill', target: 'self', rarity: 'common',
+    desc: i => `Gain <b>${i.upg ? 4 : 3}</b> Regen (heal each turn).`,
+    play: i => fxRegen(i.upg ? 4 : 3),
+  },
+  siphon: {
+    name: 'Siphon', cost: 1, type: 'attack', target: 'enemy', rarity: 'common',
+    desc: i => `Deal <b>5</b> and heal <b>${i.upg ? 5 : 3}</b>.`,
+    play: (i, ti) => { fxDamage(ti, 5); fxHeal(i.upg ? 5 : 3); },
+  },
+  surge: {
+    name: 'Surge', cost: 0, type: 'skill', target: 'self', rarity: 'uncommon', exhaust: true,
+    desc: i => `Gain <b>${i.upg ? 2 : 1}</b> energy. Exhaust.`,
+    play: i => fxEnergy(i.upg ? 2 : 1),
+  },
 };
 
 const REWARD_POOL = [
   'lantern_oil', 'ice_spike', 'deep_breath', 'heavy_pick',
   'iron_brace', 'cave_in', 'frost_nova', 'second_wind', 'warm_coal',
   'frostbite', 'shatter', 'overcharge', 'kindling',
+  'venom_pick', 'toxic_cloud', 'detonate', 'expose', 'bash',
+  'hamstring', 'sharpen', 'war_cry', 'mend', 'siphon', 'surge',
 ];
 
 /* ---------- ENEMIES ----------
@@ -136,21 +195,66 @@ const ENEMIES = {
       ? ({ type: 'block', value: 8, label: '🛡 8' })
       : ({ type: 'attack', value: 12, label: '🗡 12' }),
   },
-  // elite
+  frost_hexer: {
+    name: 'Frost Hexer', emoji: '🧙', hp: 16,
+    ai: e => (e._t % 3 === 2) ? ({ type: 'debuff', stat: 'weak', value: 1 }) : ({ type: 'attack', value: 5 }),
+  },
+  venom_spider: {
+    name: 'Venom Spider', emoji: '🕷️', hp: 14,
+    ai: e => (e._t % 3 === 2) ? ({ type: 'debuff', stat: 'vuln', value: 1 }) : ({ type: 'attack', value: 4 }),
+  },
+  ice_wraith: {
+    name: 'Ice Wraith', emoji: '👻', hp: 18,
+    ai: e => (e._t % 4 === 3) ? ({ type: 'buff', value: 2 }) : ({ type: 'attack', value: 6 }),
+  },
+  // elites
   frost_troll: {
     name: 'Frost Troll', emoji: '👹', hp: 42, elite: true,
     ai: e => (e._t % 3 === 2)
       ? ({ type: 'attack', value: 16, label: '🗡 16' })
       : ({ type: 'attack', value: 8, label: '🗡 8' }),
   },
-  // boss
+  yeti: {
+    name: 'Yeti', emoji: '🧌', hp: 50, elite: true,
+    ai: e => {
+      const m = e._t % 3;
+      if (m === 1) return { type: 'buff', value: 3 };
+      if (m === 2) return { type: 'attack', value: 16 };
+      return { type: 'attack', value: 8 };
+    },
+  },
+  // bosses (rotate by depth)
   hoarfrost_warden: {
     name: 'Hoarfrost Warden', emoji: '🛡️', hp: 68, boss: true,
     ai: e => {
       const cycle = [
-        { type: 'attack', value: 10, label: '🗡 10' },
-        { type: 'block', value: 12, label: '🛡 12' },
-        { type: 'attack', value: 8, hits: 2, label: '🗡 8×2' },
+        { type: 'attack', value: 10 },
+        { type: 'block', value: 12 },
+        { type: 'attack', value: 8, hits: 2 },
+      ];
+      return cycle[e._t % cycle.length];
+    },
+  },
+  frozen_titan: {
+    name: 'Frozen Titan', emoji: '🗿', hp: 86, boss: true,
+    ai: e => {
+      const cycle = [
+        { type: 'attack', value: 12 },
+        { type: 'debuff', stat: 'vuln', value: 2 },
+        { type: 'attack', value: 9, hits: 2 },
+        { type: 'block', value: 16 },
+      ];
+      return cycle[e._t % cycle.length];
+    },
+  },
+  blizzard_serpent: {
+    name: 'Blizzard Serpent', emoji: '🐍', hp: 76, boss: true,
+    ai: e => {
+      const cycle = [
+        { type: 'attack', value: 5, hits: 3 },
+        { type: 'debuff', stat: 'weak', value: 2 },
+        { type: 'buff', value: 3 },
+        { type: 'attack', value: 15 },
       ];
       return cycle[e._t % cycle.length];
     },
@@ -167,13 +271,22 @@ const ENCOUNTERS = {
     ['pebble_golem'],
     ['blizzard_hound'],
     ['frost_sprite', 'blizzard_hound'],
+    ['frost_hexer'],
+    ['venom_spider', 'snow_wisp'],
+    ['ice_wraith'],
+    ['frost_hexer', 'icicle_bat'],
+    ['venom_spider', 'venom_spider'],
   ],
   elite: [
     ['frost_troll'],
-    ['pebble_golem', 'snow_wisp'],
+    ['yeti'],
+    ['pebble_golem', 'frost_hexer'],
+    ['ice_wraith', 'blizzard_hound'],
   ],
   boss: [
     ['hoarfrost_warden'],
+    ['frozen_titan'],
+    ['blizzard_serpent'],
   ],
 };
 
@@ -185,10 +298,16 @@ const RELICS = {
   miners_grit: { name: "Miner's Grit", emoji: '💪', desc: '+1 energy every combat.', cost: 240 },
   ember_core: { name: 'Ember Core', emoji: '🔥', desc: 'Start each combat with 4 block.', cost: 180 },
   rich_veins: { name: 'Rich Veins', emoji: '💰', desc: '+50% Ore from battles.', cost: 300 },
+  whetstone: { name: 'Whetstone', emoji: '🪓', desc: 'Start each combat with +1 Might.', cost: 260 },
+  cold_iron: { name: 'Cold Iron', emoji: '🧊', desc: 'Enemies start combat with 1 Vulnerable.', cost: 230 },
+  thick_hide: { name: 'Thick Hide', emoji: '🧥', desc: 'Gain 3 block at the start of each turn.', cost: 280 },
+  quick_draw: { name: 'Quick Hands', emoji: '🧤', desc: 'Draw 1 extra card each turn.', cost: 300 },
+  field_kit: { name: 'Field Kit', emoji: '🩹', desc: 'Heal 5 at the start of each combat.', cost: 200 },
+  lucky_coin: { name: 'Lucky Coin', emoji: '🍀', desc: '+25% Ore from battles.', cost: 220 },
 };
 
 /* ---------- FORGE (cards you can permanently add to your starting deck) ---------- */
-const FORGE_POOL = ['lantern_oil', 'ice_spike', 'iron_brace', 'heavy_pick', 'cave_in', 'frostbite', 'shatter'];
+const FORGE_POOL = ['lantern_oil', 'ice_spike', 'iron_brace', 'heavy_pick', 'cave_in', 'frostbite', 'shatter', 'venom_pick', 'bash', 'sharpen', 'war_cry', 'siphon'];
 
 /* ---------- EVENTS ----------
    choices call effect helpers; each returns a short result line.
@@ -216,6 +335,30 @@ const EVENTS = [
     choices: [
       { label: 'Eat it (+4 Max HP, −3 HP)', run: () => { evtMaxHp(4); evtDamage(3); return 'Bitter, then bracing. +4 Max HP, −3 HP.'; } },
       { label: "Don't risk it", run: () => 'Probably wise.' },
+    ],
+  },
+  {
+    title: 'Abandoned Pack',
+    text: 'A climber’s pack, frozen to the rock. Someone didn’t make it back up.',
+    choices: [
+      { label: 'Take the tool (+a card)', run: () => evtAddCard() },
+      { label: 'Just grab the Ore', run: () => `You pocket ${evtOre(24)} Ore.` },
+    ],
+  },
+  {
+    title: 'Collapsed Tunnel',
+    text: 'The passage is caved in. You can dig through, but the rock is sharp and the air is thin.',
+    choices: [
+      { label: 'Dig through (−8 HP, +Ore)', run: () => { evtDamage(8); return `You break through, bleeding, with ${evtOre(45)} Ore.`; } },
+      { label: 'Find another way', run: () => 'You backtrack and lose nothing but time.' },
+    ],
+  },
+  {
+    title: "Old Miner's Rest",
+    text: 'A dry bedroll and a cold lantern sit in a carved nook. A small bone charm rests on the pillow.',
+    choices: [
+      { label: 'Sleep (heal 20)', run: () => { evtHeal(20); return 'You wake warmer and steadier. +20 HP.'; } },
+      { label: 'Take the charm (+6 Max HP)', run: () => { evtMaxHp(6); return 'The charm hums faintly. +6 Max HP.'; } },
     ],
   },
 ];

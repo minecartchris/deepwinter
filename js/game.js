@@ -135,6 +135,12 @@ function evtDamage(n) { RUN.hp = Math.max(1, RUN.hp - n); }
 function evtHeal(n) { RUN.hp = Math.min(RUN.maxHp, RUN.hp + n); }
 function evtMaxHp(n) { RUN.maxHp += n; RUN.hp += n; }
 function evtOre(n) { const g = Math.round(n * runMult()); RUN.ore += g; return g; }
+function evtAddCard() {
+  if (!canAddCard()) { return `Your satchel is full — you sell it for ${evtOre(22)} Ore instead.`; }
+  const id = pick(REWARD_POOL);
+  RUN.deck.push({ id: id, upg: false }); saveMeta();
+  return `You found a ${CARDS[id].name} and tucked it into your deck.`;
+}
 
 /* ============================================================
    RUN / META LIFECYCLE
@@ -322,7 +328,9 @@ function makeNode(f, forceType) {
   return node;
 }
 function makeBossNode() {
-  return { type: 'boss', encounter: ENCOUNTERS.boss[0], ore: Math.round(60 * runMult()) };
+  const bosses = ENCOUNTERS.boss;
+  const enc = bosses[(RUN.depth - 1) % bosses.length];   // bosses rotate as you descend
+  return { type: 'boss', encounter: enc, ore: Math.round(60 * runMult()) };
 }
 function weightedType(weights) {
   const total = weights.reduce((s, w) => s + w[1], 0);
@@ -388,6 +396,8 @@ function startCombat(node) {
     node, turnNo: 0,
   };
   if (hasRelic('whetstone')) S.player.might += 1;               // relic: start with +1 Might
+  if (hasRelic('field_kit')) fxHeal(5);                         // relic: heal at combat start
+  if (hasRelic('cold_iron')) livingIdx().forEach(ti => { S.enemies[ti].vuln += 1; });
   pending = null;
   newRound();          // set first intents
   startPlayerTurn();   // energy + draw
@@ -422,8 +432,9 @@ function startPlayerTurn() {
   S.turnNo++;
   if (S.player.regen > 0) { fxHeal(S.player.regen); S.player.regen--; }
   S.player.block = 0;
+  if (hasRelic('thick_hide')) S.player.block += 3;             // relic: block each turn
   S.player.energy = S.player.maxEnergy;
-  drawCards(5);
+  drawCards(5 + (hasRelic('quick_draw') ? 1 : 0));            // relic: +1 card/turn
 }
 function drawCards(n) {
   for (let k = 0; k < n; k++) {
@@ -532,9 +543,10 @@ function damagePlayer(n) {
 
 function winBattle() {
   RUN.hp = S.player.hp;
-  let ore = S.node.ore || 0;
-  if (hasRelic('rich_veins')) ore = Math.round(ore * 1.5);     // relic: +50% Ore
-  RUN.ore += ore;
+  let mult = 1;
+  if (hasRelic('rich_veins')) mult += 0.5;                     // relic: +50% Ore
+  if (hasRelic('lucky_coin')) mult += 0.25;                    // relic: +25% Ore
+  RUN.ore += Math.round((S.node.ore || 0) * mult);
   if (S.node.type === 'boss') { victory(); return; }
   showReward(false);
 }
@@ -724,6 +736,14 @@ function renderMap() {
     </div>`;
 }
 
+function playerStatusBadges() {
+  const p = S.player; const b = [];
+  if (p.might > 0) b.push(`<span class="badge mig" title="Might: +${p.might} to attacks">💪 ${p.might}</span>`);
+  if (p.regen > 0) b.push(`<span class="badge reg" title="Regen: heal at turn start">✚ ${p.regen}</span>`);
+  if (p.vuln > 0) b.push(`<span class="badge vul" title="Vulnerable: you take +50% damage">🎯 ${p.vuln}</span>`);
+  if (p.weak > 0) b.push(`<span class="badge wea" title="Weak: your attacks deal 25% less">💧 ${p.weak}</span>`);
+  return b.join('');
+}
 function renderCombat() {
   const p = S.player;
   const enemies = S.enemies.map((e, i) => {
@@ -731,7 +751,10 @@ function renderCombat() {
     const pct = dead ? 0 : Math.round(100 * e.hp / e.maxHp);
     const badges = [];
     if (e.block > 0) badges.push(`<span class="badge blk">🛡 ${e.block}</span>`);
-    if (e.chill > 0) badges.push(`<span class="badge chl">❄ ${e.chill}</span>`);
+    if (e.poison > 0) badges.push(`<span class="badge poi" title="Poison">☠ ${e.poison}</span>`);
+    if (e.vuln > 0) badges.push(`<span class="badge vul" title="Vulnerable: takes +50% attack damage">🎯 ${e.vuln}</span>`);
+    if (e.weak > 0) badges.push(`<span class="badge wea" title="Weak: deals 25% less">💧 ${e.weak}</span>`);
+    if (e.chill > 0) badges.push(`<span class="badge chl" title="Chill: next attack weaker">❄ ${e.chill}</span>`);
     return `
       <div class="enemy ${dead ? 'dead' : ''} ${e._flash ? 'hit' : ''} ${pending !== null && !dead ? 'targetable' : ''}" data-ei="${i}" onclick="onEnemyClick(${i})">
         <div class="intent">${dead ? '' : e.intent ? e.intent.label : ''}</div>
@@ -767,6 +790,7 @@ function renderCombat() {
           <div class="hpbar big"><div class="hpfill" style="width:${php}%"></div><span>❤️ ${p.hp}/${p.maxHp}</span></div>
         </div>
         <div class="pstat block">🛡 ${p.block}</div>
+        <div class="pstat pstatus">${playerStatusBadges()}</div>
         <div class="pstat piles">🂠 ${S.drawPile.length} · 🗑 ${S.discard.length}</div>
         <button class="btn end" onclick="endTurn()">End Turn ⏭</button>
       </div>
