@@ -41,8 +41,9 @@ function esc(s) { return String(s).replace(/</g, '&lt;'); }
 
 /* ---------- save / load ---------- */
 function defaultMeta() {
-  return { ore: 0, deepest: 0, lastSeen: Date.now(), miners: 0, shaft: 0, lantern: 0, satchel: 0, forgeBought: 0, relics: [], surface: [] };
+  return { ore: 0, deepest: 0, lastSeen: Date.now(), miners: 0, shaft: 0, lantern: 0, satchel: 0, forgeBought: 0, relics: [], surface: [], stats: defaultStats() };
 }
+function defaultStats() { return { runsWon: 0, runsLost: 0, foesSlain: 0, cardsPlayed: 0 }; }
 function saveMeta() {
   META.lastSeen = Date.now();
   try { localStorage.setItem('deepwinter_meta', JSON.stringify(META)); } catch (e) {}
@@ -66,6 +67,7 @@ function loadMeta() {
     if (Array.isArray(META.forged)) META.forged.forEach(id => { if (CARDS[id]) META.deck.push({ id: id, upg: false }); });
   }
   if (typeof META.forgeBought !== 'number') META.forgeBought = Array.isArray(META.forged) ? META.forged.length : 0;
+  META.stats = Object.assign(defaultStats(), META.stats || {});
   delete META.forged;
 }
 
@@ -87,7 +89,7 @@ function fxDamage(ti, n) {
   dmg = Math.max(0, dmg);
   if (e.block > 0) { const a = Math.min(e.block, dmg); e.block -= a; dmg -= a; }
   e.hp = Math.max(0, e.hp - dmg);
-  if (e.hp === 0 && !e._dead) { e._dead = true; e._justDied = true; }
+  if (e.hp === 0 && !e._dead) { e._dead = true; e._justDied = true; META.stats.foesSlain++; }
   if (dmg > 0) { pushFx({ ei: ti, text: '-' + dmg, cls: dmg >= 14 ? 'big' : 'dmg' }); e._flash = true; if (window.sfx) sfx.hit(); }
   else if (n > 0) { pushFx({ ei: ti, text: '🛡', cls: 'chill' }); if (window.sfx) sfx.block(); }
 }
@@ -186,6 +188,7 @@ function newRun(depth) {
 function victory() {
   META.ore += RUN.ore;
   META.deepest = Math.max(META.deepest, RUN.depth);
+  META.stats.runsWon++;
   saveMeta();
   if (window.sfx) sfx.win();
   SCREEN = 'victory';
@@ -194,6 +197,7 @@ function victory() {
 function loseRun() {
   META.ore += RUN.ore;                 // generous: you keep everything you banked
   META.deepest = Math.max(META.deepest, RUN.depth);
+  META.stats.runsLost++;
   saveMeta();
   if (window.sfx) sfx.lose();
   SCREEN = 'over';
@@ -475,6 +479,7 @@ function playCard(i, ti) {
   const def = CARDS[inst.id];
   if (def.cost > S.player.energy) return;
   S.player.energy -= def.cost;
+  META.stats.cardsPlayed++;
   if (window.sfx) sfx.card(def.type);
   S.hand.splice(i, 1);                 // remove before effect (effect may draw)
   def.play(inst, ti);
@@ -526,7 +531,7 @@ function enemyTurn() {
 function fxPierceEnemy(e) {
   const dmg = e.poison;
   e.hp = Math.max(0, e.hp - dmg);
-  if (e.hp === 0 && !e._dead) { e._dead = true; e._justDied = true; }
+  if (e.hp === 0 && !e._dead) { e._dead = true; e._justDied = true; META.stats.foesSlain++; }
   e.poison--;
   const ti = S.enemies.indexOf(e);
   pushFx({ ei: ti, text: '☠ ' + dmg, cls: 'poison' }); e._flash = true;
@@ -618,7 +623,7 @@ function renderTitle() {
     <div class="screen center">
       <h1 class="logo">DEEP<span>WINTER</span></h1>
       <p class="tagline">Snowed in. There's a mineshaft under the floor. Go down.</p>
-      <div class="meta-line">🪙 ${Math.floor(META.ore)} Ore banked · deepest depth reached: ${META.deepest}</div>
+      <div class="meta-line">🪙 ${Math.floor(META.ore)} Ore · ⛰️ depth ${META.deepest}${META.stats.runsWon > 0 ? ` · 🏆 ${META.stats.runsWon} bosses beaten` : ''}</div>
       <button class="btn big" onclick="gotoHub()">🕯️ Enter the Mine</button>
       <div class="choices">
         <button class="btn ghost" onclick="openHelp()">How to play</button>
@@ -765,6 +770,13 @@ function openHelp() {
     <p class="help-p">Move with <b>WASD / arrows</b>. Walk into the Mine Shaft (<b>E</b>) to descend, the Workshop (<b>E</b>) to buy upgrades, and press <b>B</b> to build. Some structures boost your idle Ore or Max HP.</p>
     <h3 class="gloss-h">Statuses</h3>
     <div class="gloss-list">${gloss}</div>
+    <h3 class="gloss-h">Record</h3>
+    <div class="gloss-list">
+      <div class="gloss"><span class="ge">🏆</span><span>Bosses beaten: <b>${META.stats.runsWon}</b></span></div>
+      <div class="gloss"><span class="ge">⚔️</span><span>Foes slain: <b>${META.stats.foesSlain}</b></span></div>
+      <div class="gloss"><span class="ge">🂠</span><span>Cards played: <b>${META.stats.cardsPlayed}</b></span></div>
+      <div class="gloss"><span class="ge">⛰️</span><span>Deepest depth: <b>${META.deepest}</b> · runs lost: <b>${META.stats.runsLost}</b></span></div>
+    </div>
     <div class="center" style="margin-top:20px"><button class="btn ghost danger" onclick="resetSave()">🗑 Reset all progress</button></div>
   `);
 }
