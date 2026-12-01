@@ -569,8 +569,20 @@ function winBattle() {
 /* ============================================================
    REWARDS
    ============================================================ */
+const RARITY_WEIGHT = { common: 1, uncommon: 0.4, rare: 0.12 };
+function rewardWeight(id) { return RARITY_WEIGHT[CARDS[id].rarity] || 1; }   // base/starter cards count as common
+function pickWeightedCards(n) {
+  const pool = REWARD_POOL.slice(), out = [];
+  for (let k = 0; k < n && pool.length; k++) {
+    let total = 0; pool.forEach(id => { total += rewardWeight(id); });
+    let r = Math.random() * total, idx = 0;
+    for (let i = 0; i < pool.length; i++) { if ((r -= rewardWeight(pool[i])) < 0) { idx = i; break; } }
+    out.push(pool[idx]); pool.splice(idx, 1);
+  }
+  return out;
+}
 function showReward(isTreasure) {
-  REWARD = { ids: shuffle(REWARD_POOL).slice(0, 3), treasure: isTreasure };
+  REWARD = { ids: pickWeightedCards(3), treasure: isTreasure };
   SCREEN = 'reward';
   render();
 }

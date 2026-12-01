@@ -51,7 +51,7 @@ Your **deck is permanent** — cards you take as rewards or forge stay with you 
 ## What works right now (honest status)
 
 - ✅ Full card combat: energy, draw/discard/reshuffle, block, multi-hit/multi-target enemies, keyboard controls, and an incoming-damage readout.
-- ✅ **Status effects:** Might, Weak, Vulnerable, Poison, Chill and Regen, used by cards, enemies and relics — ~35 cards and a dozen enemy types in all.
+- ✅ **Status effects:** Might, Weak, Vulnerable, Poison, Chill and Regen, used by cards, enemies and relics — ~40 cards (commons to rares) and a dozen enemy types in all.
 - ✅ A full run: branching map with battles, elites, campfires (rest / upgrade / remove a card), treasure, events, and **three bosses that rotate by depth**.
 - ✅ Win/lose screens, Ore banking, and "descend deeper" with difficulty that scales by depth and ramps across a run.
 - ✅ A **deck viewer**, a **How-to-play** screen with a status glossary, **stats tracking** (bosses beaten, foes slain…), and a reset-progress option.
@@ -60,10 +60,12 @@ Your **deck is permanent** — cards you take as rewards or forge stay with you 
 - ✅ **A persistent deck:** cards carry over between runs and grow up to an upgradeable cap; curate it by upgrading or removing cards at campfires.
 - ✅ **The walkable Surface:** roam a snowy clearing with WASD/arrows; the Mine Shaft starts a run, the Workshop sells upgrades, and build mode lets you place and save decorations — some of which give idle-rate or Max-HP **bonuses**.
 - ✅ **Sound:** fully synthesized SFX (card plays, hits, blocks, buys, win/lose) plus a gentle wind ambience, with a mute toggle. No audio files, works offline.
-- 🚧 Not built yet: a final hand-drawn art pass (visuals are CSS + emoji), and further balance tuning.
+- ✅ **Look & feel:** a vertical descent map, an SVG title scene, idle enemy animation, hit particles, floating damage, and rarity-weighted rewards. Visuals are CSS + SVG + emoji (no bitmap assets).
+- ✅ **Balance-tested:** a dev-only simulator (`js/sim.js`) auto-plays hundreds of runs to tune difficulty — fresh runs clear depth 1 reliably, then the wall moves deeper as you upgrade.
+- 🚧 Not built yet: a hand-drawn bitmap art pass if ever wanted, and more depth/content beyond depth ~5.
 
 ---
 
 ## Credits & AI use
 
-Game design and code by me, built with heavy help from **Claude (Anthropic)** — this is an out-of-competition, for-fun project, so AI did design and coding here, not just bug-checking. No third-party art, fonts, or sound are used yet (visuals are CSS + system emoji); any that get added later will be credited here.
+Game design and code by me, built with heavy help from **Claude (Anthropic)** — this is an out-of-competition, for-fun project, so AI did the design, coding, and balance tuning here, not just bug-checking. No third-party art, fonts, or sound are used (visuals are CSS + SVG + system emoji; all audio is synthesized in-browser); any assets added later will be credited here.

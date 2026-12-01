@@ -253,7 +253,7 @@ const ENEMIES = {
   },
   // bosses (rotate by depth)
   hoarfrost_warden: {
-    name: 'Hoarfrost Warden', emoji: '🛡️', hp: 54, boss: true,
+    name: 'Hoarfrost Warden', emoji: '🛡️', hp: 62, boss: true,
     ai: e => {
       const cycle = [
         { type: 'attack', value: 9 },
@@ -264,7 +264,7 @@ const ENEMIES = {
     },
   },
   frozen_titan: {
-    name: 'Frozen Titan', emoji: '🗿', hp: 86, boss: true,
+    name: 'Frozen Titan', emoji: '🗿', hp: 66, boss: true,
     ai: e => {
       const cycle = [
         { type: 'attack', value: 12 },
@@ -276,7 +276,7 @@ const ENEMIES = {
     },
   },
   blizzard_serpent: {
-    name: 'Blizzard Serpent', emoji: '🐍', hp: 76, boss: true,
+    name: 'Blizzard Serpent', emoji: '🐍', hp: 64, boss: true,
     ai: e => {
       const cycle = [
         { type: 'attack', value: 5, hits: 3 },
