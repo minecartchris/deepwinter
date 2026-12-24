@@ -1,11 +1,11 @@
 # Cards
 
-[Home](README.md) | [Cards](Cards.md) | [Enemies](Enemies.md) | [Effects](Effects.md) | [Levels](Levels.md) | [Upgrades](Upgrades.md) | [Surface](Surface.md)
+[Home](README.md) | [Cards](Cards.md) | [Enemies](Enemies.md) | [Effects](Effects.md) | [Levels](Levels.md) | [Upgrades](Upgrades.md) | [Potions and prizes](Potions-and-prizes.md) | [Surface](Surface.md)
 
-There are 35 cards. You keep your deck between runs. It holds 14 cards to begin with, and [Bigger Satchel](Upgrades.md) raises that.
+There are 40 cards. You keep your deck between runs. It holds 14 cards to begin with, and [Bigger Satchel](Upgrades.md) raises that.
 
 ## Getting cards
-- **After a fight or in a Pocket:** pick 1 of 3. The first card offered is common about 79% of the time, uncommon 19% and rare 3%.
+- **After a fight or in a Pocket:** pick 1 of 3. The first card offered is common about 75% of the time, uncommon 22% and rare 3%.
 - **Workshop:** pay Ore to forge one. You can forge Lantern Oil, Ice Spike, Iron Brace, Heavy Pick, Cave-In, Frostbite, Shatter, Venom Pick, Bash, Sharpen, War Cry, Siphon, Barbed Pick.
 - **Campfires:** upgrade one card, or remove one you don't want. You can't go below 5 cards.
 - **Exhaust** means the card is gone until the next fight.
@@ -37,6 +37,7 @@ There are 35 cards. You keep your deck between runs. It holds 14 cards to begin 
 | <img src="img/card_mend.svg" width="44" alt=""> | **Mend** | 1 | Skill | You | Gain **3** Regen (heal each turn). | Gain **4** Regen (heal each turn). |
 | <img src="img/card_siphon.svg" width="44" alt=""> | **Siphon** | 1 | Attack | One enemy | Deal **5** and heal **3**. | Deal **5** and heal **5**. |
 | <img src="img/card_barbed_pick.svg" width="44" alt=""> | **Barbed Pick** | 1 | Attack | One enemy | Deal **5** and apply **2** Leech. | Deal **5** and apply **3** Leech. |
+| <img src="img/card_snowball.svg" width="44" alt=""> | **Snowball** | 0 | Attack | One enemy | Deal **2**. Grows by **2** each time you play one this fight. | Deal **4**. Grows by **3** each time you play one this fight. |
 
 ## Uncommon
 |  | Card | Energy | Type | Hits | What it does | Upgraded |
@@ -50,12 +51,16 @@ There are 35 cards. You keep your deck between runs. It holds 14 cards to begin 
 | <img src="img/card_sharpen.svg" width="44" alt=""> | **Sharpen** | 1 | Skill | You | Gain **2** Might. | Gain **3** Might. |
 | <img src="img/card_surge.svg" width="44" alt=""> | **Surge** | 0 | Skill | You | Gain **1** energy. Exhaust. | Gain **2** energy. Exhaust. |
 | <img src="img/card_leech_moss.svg" width="44" alt=""> | **Leech Moss** | 1 | Skill | One enemy | Apply **3** Leech. | Apply **4** Leech. |
+| <img src="img/card_blood_pact.svg" width="44" alt=""> | **Blood Pact** | 0 | Skill | You | Lose **4** HP. Gain **2** energy. | Lose **4** HP. Gain **3** energy. |
+| <img src="img/card_thorn_coat.svg" width="44" alt=""> | **Thorn Coat** | 1 | Skill | You | Gain **3** Thorns for this fight. | Gain **4** Thorns for this fight. |
+| <img src="img/card_feast.svg" width="44" alt=""> | **Feast** | 1 | Skill | One enemy | Use up all the target's Leech at once. | Use up all the target's Leech at once. Draw **1**. |
 | <img src="img/card_rampage.svg" width="44" alt=""> | **Rampage** | 1 | Attack | One enemy | Deal **5** and gain **1** Might. | Deal **5** and gain **2** Might. |
 
 ## Rare
 |  | Card | Energy | Type | Hits | What it does | Upgraded |
 |---|---|---|---|---|---|---|
 | <img src="img/card_hungry_roots.svg" width="44" alt=""> | **Hungry Roots** | 2 | Skill | All enemies | Apply **3** Leech to ALL enemies. | Apply **4** Leech to ALL enemies. |
+| <img src="img/card_echo.svg" width="44" alt=""> | **Echo** | 1 | Skill | You | Your next card is played twice. | Your next card is played twice. Draw **1**. |
 | <img src="img/card_reap.svg" width="44" alt=""> | **Reap** | 2 | Attack | One enemy | Deal **16** damage. | Deal **20** damage. |
 | <img src="img/card_bulwark.svg" width="44" alt=""> | **Bulwark** | 2 | Skill | You | Gain **16** block. | Gain **20** block. |
 | <img src="img/card_lifedrain.svg" width="44" alt=""> | **Lifedrain** | 2 | Attack | One enemy | Deal **8** and heal **6**. | Deal **8** and heal **8**. |

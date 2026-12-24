@@ -171,6 +171,33 @@ const CARDS = {
     play: i => livingIdx().forEach(ti => fxLeech(ti, i.upg ? 4 : 3)),
   },
 
+  // --- tricks ---
+  snowball: {
+    name: 'Snowball', cost: 0, type: 'attack', target: 'enemy', rarity: 'common',
+    desc: i => `Deal <b>${snowballDamage(i)}</b>. Grows by <b>${i.upg ? 3 : 2}</b> each time you play one this fight.`,
+    play: (i, ti) => { const d = snowballDamage(i); S.snowballs++; fxDamage(ti, d); },
+  },
+  blood_pact: {
+    name: 'Blood Pact', cost: 0, type: 'skill', target: 'self', rarity: 'uncommon', hpCost: 4,
+    desc: i => `Lose <b>4</b> HP. Gain <b>${i.upg ? 3 : 2}</b> energy.`,
+    play: i => { fxLoseHp(4); fxEnergy(i.upg ? 3 : 2); },
+  },
+  thorn_coat: {
+    name: 'Thorn Coat', cost: 1, type: 'skill', target: 'self', rarity: 'uncommon',
+    desc: i => `Gain <b>${i.upg ? 4 : 3}</b> Thorns for this fight.`,
+    play: i => fxThorns(i.upg ? 4 : 3),
+  },
+  feast: {
+    name: 'Feast', cost: 1, type: 'skill', target: 'enemy', rarity: 'uncommon',
+    desc: i => `Use up all the target's Leech at once.${i.upg ? ' Draw <b>1</b>.' : ''}`,
+    play: (i, ti) => { fxFeast(ti); if (i.upg) fxDraw(1); },
+  },
+  echo: {
+    name: 'Echo', cost: 1, type: 'skill', target: 'self', rarity: 'rare',
+    desc: i => `Your next card is played twice.${i.upg ? ' Draw <b>1</b>.' : ''}`,
+    play: i => { S.player.echo++; if (i.upg) fxDraw(1); },
+  },
+
   // --- rare power cards ---
   reap: {
     name: 'Reap', cost: 2, type: 'attack', target: 'enemy', rarity: 'rare',
@@ -207,6 +234,7 @@ const REWARD_POOL = [
   'hamstring', 'sharpen', 'war_cry', 'mend', 'siphon', 'surge',
   'reap', 'bulwark', 'lifedrain', 'avalanche', 'rampage',
   'barbed_pick', 'leech_moss', 'hungry_roots',
+  'snowball', 'blood_pact', 'thorn_coat', 'feast', 'echo',
 ];
 
 /* ---------- ENEMIES ----------
@@ -271,7 +299,7 @@ const ENEMIES = {
   },
   // bosses (rotate by depth)
   hoarfrost_warden: {
-    name: 'Hoarfrost Warden', emoji: '🛡️', hp: 62, boss: true,
+    name: 'Hoarfrost Warden', emoji: '🛡️', hp: 74, boss: true,
     ai: e => {
       const cycle = [
         { type: 'attack', value: 9 },
@@ -280,9 +308,15 @@ const ENEMIES = {
       ];
       return cycle[e._t % cycle.length];
     },
+    rage: 'The Warden throws down its shield!',
+    ai2: e => [
+      { type: 'attack', value: 13 },
+      { type: 'attack', value: 5, hits: 3 },
+      { type: 'buff', value: 1 },
+    ][e._t % 3],
   },
   frozen_titan: {
-    name: 'Frozen Titan', emoji: '🗿', hp: 66, boss: true,
+    name: 'Frozen Titan', emoji: '🗿', hp: 79, boss: true,
     ai: e => {
       const cycle = [
         { type: 'attack', value: 12 },
@@ -292,9 +326,15 @@ const ENEMIES = {
       ];
       return cycle[e._t % cycle.length];
     },
+    rage: 'The Titan starts to crack!',
+    ai2: e => [
+      { type: 'attack', value: 6, hits: 3 },
+      { type: 'debuff', stat: 'weak', value: 1 },
+      { type: 'attack', value: 18 },
+    ][e._t % 3],
   },
   blizzard_serpent: {
-    name: 'Blizzard Serpent', emoji: '🐍', hp: 64, boss: true,
+    name: 'Blizzard Serpent', emoji: '🐍', hp: 77, boss: true,
     ai: e => {
       const cycle = [
         { type: 'attack', value: 5, hits: 3 },
@@ -304,6 +344,12 @@ const ENEMIES = {
       ];
       return cycle[e._t % cycle.length];
     },
+    rage: 'The Serpent coils for the kill!',
+    ai2: e => [
+      { type: 'attack', value: 4, hits: 4 },
+      { type: 'debuff', stat: 'vuln', value: 1 },
+      { type: 'attack', value: 16 },
+    ][e._t % 3],
   },
 };
 
@@ -352,6 +398,38 @@ const RELICS = {
   lucky_coin: { name: 'Lucky Coin', icon: 'coin', desc: '+25% Ore from battles.', cost: 220 },
   ration: { name: 'Iron Ration', icon: 'heart', desc: '+12 Max HP.', cost: 240 },
 };
+
+/* ---------- BOSS PRIZES (pick 1 of 3 after a boss; they last until you go home or lose) ---------- */
+const BOONS = {
+  full_lamp: { name: 'Overfull Lamp', icon: 'lantern', desc: '+1 energy each turn, but draw 1 less card.' },
+  bear_heart: { name: 'Bear Heart', icon: 'heart', desc: '+30 max HP.' },
+  frozen_crown: { name: 'Frozen Crown', icon: 'crown', desc: 'Enemies start each fight with 3 Chill.' },
+  root_heart: { name: 'Root Heart', icon: 'roots', desc: 'Enemies start each fight with 3 Leech.' },
+  black_powder: { name: 'Black Powder', icon: 'dynamite', desc: 'Your first attack each turn deals 50% more damage.' },
+  iron_skin: { name: 'Iron Skin', icon: 'ironshield', desc: 'Keep up to 10 block between turns.' },
+  cursed_pick: { name: 'Cursed Pick', icon: 'heavypick', desc: 'Start each fight with 3 Might, but also 2 Vulnerable.' },
+  thorn_crown: { name: 'Thorn Crown', icon: 'thorns', desc: 'Start each fight with 4 Thorns.' },
+  echo_stone: { name: 'Echo Stone', icon: 'echo', desc: 'The first card you play each fight is played twice.' },
+  deep_pockets: { name: 'Deep Pockets', icon: 'satchel', desc: 'Carry 4 potions, and find one after every fight.' },
+};
+
+/* ---------- POTIONS (one use each; free to drink on your turn) ---------- */
+const POTIONS = {
+  healing: { name: 'Healing Potion', color: '#e2483d', desc: 'Heal 20 HP.', use: () => fxHeal(20) },
+  fire: { name: 'Fire Flask', color: '#ff8a2b', desc: 'All enemies lose 12 HP. Ignores block.', use: () => livingIdx().forEach(ti => bite(S.enemies[ti], 12, 'big')) },
+  frost: { name: 'Frost Flask', color: '#6fc3f7', desc: 'Give all enemies 4 Chill.', use: () => livingIdx().forEach(ti => fxChill(ti, 4)) },
+  leech: { name: 'Leech Brew', color: '#d9567c', desc: 'Give all enemies 4 Leech.', use: () => livingIdx().forEach(ti => fxLeech(ti, 4)) },
+  stone: { name: 'Stone Tonic', color: '#8fa3b8', desc: 'Gain 16 block.', use: () => fxBlock(16) },
+  might: { name: 'Miner\'s Stout', color: '#b9722c', desc: 'Gain 3 Might.', use: () => fxMight(3) },
+  spark: { name: 'Spark Water', color: '#ffd35a', desc: 'Gain 2 energy.', use: () => fxEnergy(2) },
+  coffee: { name: 'Hot Coffee', color: '#6b4226', desc: 'Draw 3 cards.', use: () => fxDraw(3) },
+};
+
+/* ---------- ROOMS: how likely each kind is, by floor (0 = first) ---------- */
+const ROOM_WEIGHTS = f => [
+  ['battle', 5], ['camp', 2], ['treasure', 2], ['event', 2],
+  ['trader', f >= 2 ? 1 : 0], ['elite', f >= 4 ? 2 : 0],
+];
 
 /* ---------- FORGE (cards you can permanently add to your starting deck) ---------- */
 const FORGE_POOL = ['lantern_oil', 'ice_spike', 'iron_brace', 'heavy_pick', 'cave_in', 'frostbite', 'shatter', 'venom_pick', 'bash', 'sharpen', 'war_cry', 'siphon', 'barbed_pick'];

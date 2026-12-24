@@ -53,8 +53,9 @@ Your **deck is permanent** — cards you take as rewards or forge stay with you 
 ## What works right now (honest status)
 
 - ✅ Full card combat: energy, draw/discard/reshuffle, block, multi-hit/multi-target enemies, keyboard controls, and an incoming-damage readout.
-- ✅ **Status effects:** Might, Weak, Vulnerable, Poison, Leech, Chill and Regen, used by cards, enemies and relics. 35 cards and 13 enemies in all.
-- ✅ A full run: branching map with battles, elites, campfires (rest / upgrade / remove a card), treasure, events, and **three bosses that rotate by depth**.
+- ✅ **Status effects:** Might, Weak, Vulnerable, Poison, Leech, Chill and Regen, used by cards, enemies and relics. 40 cards and 13 enemies in all.
+- ✅ A full run: branching map with battles, elites, campfires (rest / upgrade / remove a card), treasure, a trader, events, and **three bosses that rotate by depth** and change their moves at half HP.
+- ✅ **Potions** to carry and drink mid-fight, and **boss prizes**: beat a boss, pick 1 of 3, and take it deeper.
 - ✅ Win/lose screens, Ore banking, and "descend deeper" with difficulty that scales by depth and ramps across a run.
 - ✅ A **deck viewer**, a **How-to-play** screen with a status glossary, **stats tracking** (bosses beaten, foes slain…), and a reset-progress option.
 - ✅ **The Mine (idle):** Ore earns passively at a rate set by your deepest depth, including offline earnings (capped at 8h).

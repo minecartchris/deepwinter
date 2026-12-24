@@ -150,3 +150,41 @@ button.mnode.live:hover { border-color: #ffc558; box-shadow: 0 8px 16px rgba(0,0
   .combat .runbar { margin: 0; font-size: 14px; gap: 2px 14px; padding: 8px 58px 6px 10px; }
   .table { padding-top: 10px; } .cname { font-size: 14px; } .stat { margin: 0 7px; } .surf-controls { display: none; }
 }
+
+/* ---------- potions, boss prizes and the trader ---------- */
+.runbar { flex-wrap: wrap; }
+.belt { display: inline-flex; align-items: center; gap: 8px; }
+.potion { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 5px; font-size: 15px; font-weight: 700; color: var(--ink); background: #21140a; border: 2px solid var(--line2); border-radius: 4px; cursor: pointer; }
+.potion:hover:not(:disabled) { border-color: #ffc558; color: #fff; }
+.potion:disabled { cursor: default; border-color: #5a3d1d; }
+.potion kbd { margin: 0; }
+.flask .glyph, .runbar .flask .glyph { color: #eaf5ff; --g2: inherit; width: 1.5em; height: 1.5em; margin: 0; }
+.flask-slot { width: 32px; height: 30px; border: 2px dashed #7a5a30; border-radius: 4px; }
+.boons { display: inline-flex; gap: 8px; padding-left: 14px; border-left: 2px solid #7a5a30; } .boons .glyph { margin: 0; }
+.found { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 8px 16px; background: url("paper.jpg") center / cover; border: 2px solid #4a3018; border-radius: 4px; color: #352312; text-align: left; }
+.found .flask { font-size: 26px; } .found .flask .glyph, .shop-ic .flask .glyph { color: #4a3018; }
+.found-txt b { display: block; font-size: 18px; } .found-full { font-style: italic; }
+.found .btn.buy { font-size: 15px; padding: 8px 12px; }
+
+.pick { font-size: 18px; margin: 16px auto 14px; max-width: 46ch; line-height: 1.45; flex-basis: 100%; }
+.prizes { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; flex-basis: 100%; margin-bottom: 14px; }
+.prize { width: 220px; min-height: 190px; padding: 18px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; font-size: 17px; line-height: 1.35; color: #46311c; background: url("paper.jpg") center / 100% 100%; border: 2px solid #4a3018; border-radius: 4px; box-shadow: 0 6px 13px rgba(0,0,0,.55); transition: transform .12s ease; }
+.prize b { font-size: 21px; color: #2a1a0b; } .prize .glyph { width: 62px; height: 62px; color: #8a5a10; --g2: #d9a63c; }
+.prize:hover, .prize:focus-visible { transform: translateY(-6px); border-color: #ffc558; outline: none; }
+
+.stall { display: grid; grid-template-columns: auto auto minmax(300px, 380px); align-items: end; justify-content: center; gap: 14px 26px; --cw: 122px; margin-top: 14px; }
+.keeper .figure { height: 210px; } .wares { display: flex; gap: 16px; align-self: center; }
+.ware { display: flex; flex-direction: column; align-items: center; gap: 10px; } .ware.gone .card { filter: brightness(.45) saturate(.4); }
+.stall .shop { gap: 8px; margin: 0; align-self: center; text-align: left; } .stall .shop-row { padding: 7px 12px; } .stall .shop-ic { font-size: 24px; width: 32px; }
+.stall .btn.buy { font-size: 15px; padding: 8px 10px; min-width: 84px; } .tag.sold { min-width: 84px; text-align: center; font-style: italic; font-size: 16px; }
+.ware .tag.sold { padding: 9px 0; }
+
+.halfway { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #ffd35a; }
+.foe.raging .figure { filter: drop-shadow(0 0 9px #ff5a3c); } .foe.raging .cname { color: #ff9a84; }
+.rage { position: absolute; top: 78px; left: 24px; z-index: 6; pointer-events: none; font-size: 27px; font-weight: 700; color: #ffb09c; text-shadow: 0 2px 5px #000, 0 0 16px #000; animation: rage 2.6s ease forwards; }
+@keyframes rage { 0% { opacity: 0; transform: translateX(-20px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.badge.thorns { color: #ffc27a; } .badge.echo { color: #ffe08a; }
+.combat .runbar { gap: 4px 26px; }
+
+@media (max-width: 1080px) { .stall { grid-template-columns: 1fr; justify-items: center; } .keeper { display: none; } .stall .shop { width: min(420px, 100%); } }
+@media (max-width: 860px) { .pname { display: none; } .potion { padding: 2px 6px; } .wares { gap: 10px; } .stall { --cw: 104px; } .prize { width: 100%; min-height: 0; } .rage { font-size: 21px; } }

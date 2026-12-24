@@ -12,8 +12,9 @@ for (const f of ['art', 'data', 'surface', 'game']) vm.runInContext(fs.readFileS
 const get = code => vm.runInContext(code, ctx);
 const [CARDS, ENEMIES, ENC, RELICS, UPG, EVENTS, STATUS, GLYPH, FIG, ART, DECOR, FORGE, POOL, WEIGHT] =
   ['CARDS', 'ENEMIES', 'ENCOUNTERS', 'RELICS', 'UPG', 'EVENTS', 'STATUS_INFO', 'GLYPH', 'FIG', 'CARD_ART', 'DECOR', 'FORGE_POOL', 'REWARD_POOL', 'RARITY_WEIGHT'].map(get);
+const [BOONS, POTIONS, ROOMS] = ['BOONS', 'POTIONS', 'ROOM_WEIGHTS'].map(get);
 get('META = defaultMeta(); META.deck = starterDeck();');
-const mult = (depth, floor) => get(`RUN = { depth: ${depth} }; foeMult()`) * (1 + 0.02 * (floor - 1));
+const mult = (depth, floor) => get(`RUN = { depth: ${depth}, boons: [] }; foeMult()`) * (1 + 0.02 * (floor - 1));
 
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(img, { recursive: true });
 const NL = '\n';
@@ -27,7 +28,7 @@ function saveGlyph(name, light, shade, file) {
   const body = GLYPH[name].replace(/currentColor/g, light).replace(/var\(--g2\)/g, shade);
   fs.writeFileSync(path.join(img, file + '.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 76 76"><rect x="-6" y="-6" width="76" height="76" rx="6" fill="#dfca9f"/>${body}</svg>` + NL);
 }
-const nav = '[Home](README.md) | [Cards](Cards.md) | [Enemies](Enemies.md) | [Effects](Effects.md) | [Levels](Levels.md) | [Upgrades](Upgrades.md) | [Surface](Surface.md)' + NL + NL;
+const nav = '[Home](README.md) | [Cards](Cards.md) | [Enemies](Enemies.md) | [Effects](Effects.md) | [Levels](Levels.md) | [Upgrades](Upgrades.md) | [Potions and prizes](Potions-and-prizes.md) | [Surface](Surface.md)' + NL + NL;
 const page = (file, title, body) => fs.writeFileSync(path.join(out, file), `# ${title}${NL}${NL}${nav}${body.trim()}${NL}`);
 
 /* ---------- cards ---------- */
@@ -54,8 +55,8 @@ ${[['common', 'Common'], ['uncommon', 'Uncommon'], ['rare', 'Rare']].map(([r, n]
 /* ---------- enemies ---------- */
 const say = it => it.type === 'attack' ? `Hits for **${it.value}**${it.hits > 1 ? `, ${it.hits} times` : ''}` : it.type === 'block' ? `Gains **${it.value}** block`
   : it.type === 'debuff' ? `Gives you **${it.value}** ${STATUS[it.stat][0]}` : `Gains **${it.value}** Might`;
-function pattern(key) {
-  const seq = []; for (let t = 0; t < 12; t++) seq.push(say(ENEMIES[key].ai({ _t: t })));
+function pattern(key, ai) {
+  const seq = []; for (let t = 0; t < 12; t++) seq.push(say(ENEMIES[key][ai || 'ai']({ _t: t })));
   for (let n = 1; n <= 6; n++) if (seq.every((s, i) => s === seq[i % n])) return seq.slice(0, n);
   return seq;
 }
@@ -64,7 +65,8 @@ function enemyBlock(key) {
   const e = ENEMIES[key], p = pattern(key), boss = e.boss, floor = boss ? 9 : e.elite ? 5 : 1;
   const hp = [1, 2, 3, 4].map(d => Math.round(e.hp * mult(d, floor)));
   return `### ${e.name}${NL}${NL}${pic(key, 120, e.name)}${NL}${NL}**HP** at depth 1 / 2 / 3 / 4: ${hp.join(' / ')}${NL}${NL}` +
-    (p.length === 1 ? `Every turn: ${p[0]}.${NL}` : `Repeats this order:${NL}${NL}${p.map((s, i) => `${i + 1}. ${s}`).join(NL)}${NL}`);
+    (p.length === 1 ? `Every turn: ${p[0]}.${NL}` : `Repeats this order:${NL}${NL}${p.map((s, i) => `${i + 1}. ${s}`).join(NL)}${NL}`) +
+    (e.ai2 ? `${NL}**At half HP:** ${e.rage} On its next move it switches to this order:${NL}${NL}${pattern(key, 'ai2').map((s, i) => `${i + 1}. ${s}`).join(NL)}${NL}` : '');
 }
 const names = g => g.map(k => ENEMIES[k].name).join(' + ');
 const group = f => Object.keys(ENEMIES).filter(k => f(ENEMIES[k])).map(enemyBlock).join(NL);
@@ -85,13 +87,13 @@ ${group(e => e.elite)}
 **Groups you can meet:** ${ENC.elite.map(names).join('; ')}.
 
 ## Bosses
-One waits on floor 9 of every depth. They take turns: ${ENC.boss.map((g, i) => `depth ${i + 1} is the ${names(g)}`).join(', ')}, then it starts over.
+One waits on floor 9 of every depth, and each changes its moves once it drops to half HP. The gold line on its HP bar marks the spot. They take turns: ${ENC.boss.map((g, i) => `depth ${i + 1} is the ${names(g)}`).join(', ')}, then it starts over.
 
 ${group(e => e.boss)}`);
 
 /* ---------- effects ---------- */
 const uses = w => cardIds.filter(id => new RegExp(w, 'i').test(CARDS[id].desc({ id, upg: false }))).map(id => CARDS[id].name).join(', ');
-const foeUses = k => Object.values(ENEMIES).filter(e => [...Array(12).keys()].some(t => { const m = e.ai({ _t: t }); return m.stat === k || (k === 'might' && m.type === 'buff'); })).map(e => e.name).join(', ');
+const foeUses = k => Object.values(ENEMIES).filter(e => [...Array(24).keys()].some(t => { const m = (t > 11 && e.ai2 ? e.ai2 : e.ai)({ _t: t }); return m.stat === k || (k === 'might' && m.type === 'buff'); })).map(e => e.name).join(', ');
 const FX = [
   ['Block', 'Soaks damage before HP. Yours is gone at the start of your next turn; an enemy loses its block when it picks its next move.', uses('block'), ''],
   ['Poison', 'At the start of the enemy turn it loses this much HP, ignoring block. Then Poison drops by 1. So 4 Poison deals 4+3+2+1 = 10 in total.', uses('poison'), ''],
@@ -100,6 +102,8 @@ const FX = [
   ['Weak', 'Attacks deal 25% less, rounded down. Drops by 1 each round.', uses('weak'), foeUses('weak')],
   ['Chill', 'Every hit from that enemy deals this much less, which is best against enemies that hit several times. Drops by 1 each round.', uses('chill'), ''],
   ['Might', 'Every hit deals this much more. Lasts the whole fight.', uses('might'), foeUses('might')],
+  ['Thorns', 'Every time an enemy hits you, it loses this much HP, even if you blocked the hit. Ignores block. Lasts the whole fight.', uses('thorns'), ''],
+  ['Echo', 'Your next card is played twice. If the first go defeats the target, the second picks another enemy. Echo cards themselves are not doubled.', uses('played twice'), ''],
   ['Regen', 'You heal this much at the start of your turn. Then it drops by 1.', uses('regen'), ''],
 ];
 page('Effects.md', 'Effects', FX.map(([n, d, c, e]) => `## ${n}${NL}${d}${NL}${NL}- **Cards:** ${c}${e ? `${NL}- **Enemies that use it:** ${e}` : ''}`).join(NL + NL) + `
@@ -110,10 +114,14 @@ page('Effects.md', 'Effects', FX.map(([n, d, c, e]) => `## ${n}${NL}${d}${NL}${N
 3. Poison and Leech tick on enemies.
 4. Enemies attack. After that, their debuffs and power-ups land.
 
-The line above your miner ("You will lose 7 HP") already counts block, Weak, Chill, Vulnerable, Might, Poison kills and Leech healing.`);
+The line above your miner ("You will lose 7 HP") already counts block, every effect on this page except Regen, and enemies that die before they finish attacking.
+
+## Feast and Leech
+**Feast** makes an enemy's Leech do everything it had left in one go. 4 Leech would have done 4+3+2+1, so Feast takes 10 HP and heals you 10.`);
 
 /* ---------- levels ---------- */
 const ore = (base, d) => Math.round(base * Math.pow(1.5, d - 1));
+const chance = (k, f) => { const w = ROOMS(f), t = w.reduce((a, x) => a + x[1], 0), n = w.find(x => x[0] === k)[1]; return n ? Math.round(100 * n / t) + '%' : 'Never'; };
 page('Levels.md', 'Levels', `A run is one **depth**: 9 floors with a boss on the last one. Beat it and you can go on to the next depth or go home. There is no last depth.
 
 Going deeper starts a new depth at full HP. If you lose, you keep all the Ore you dug up and your whole deck.
@@ -125,11 +133,15 @@ ${table(['Depth', 'Floor 1', 'Floor 5', 'Floor 9 (boss)', 'Boss', 'Ore: Vein / D
 ## Rooms
 Floor 1 has one room. Floors 2 to 8 offer 2 or 3, and at least one is always a fight.
 
-${table(['Room', 'What happens', 'Chance per room, floors 1 to 4', 'Floors 5 to 8'], [
-  ['Vein', 'A fight, then Ore and a card', '45%', '38%'], ['Deep Vein', 'An elite fight for more Ore', 'Never', '15%'], ['Campfire', 'Heal 30% of your max HP, upgrade a card, or remove one', '18%', '15%'],
-  ['Pocket', 'Free Ore and a card', '18%', '15%'], ['Unknown', 'A random event', '18%', '15%']])}
-The "at least one fight" rule makes Veins a little more common than this.
+${table(['Room', 'What happens', 'Floors 1 and 2', 'Floors 3 and 4', 'Floors 5 to 8'], [
+  ['battle', 'Vein', 'A fight, then Ore, a card and sometimes a potion'], ['elite', 'Deep Vein', 'An elite fight for more Ore, a card and always a potion'], ['camp', 'Campfire', 'Heal 30% of your max HP, upgrade a card, or remove one'],
+  ['treasure', 'Pocket', 'Free Ore and a card'], ['trader', 'Trader', 'Spend Ore from this run, see below'], ['event', 'Unknown', 'A random event']].map(([k, n, d]) => [n, d, ...[0, 2, 4].map(f => chance(k, f))]))}
+The columns show how likely each single room is. Two rules nudge them: every floor needs a fight, and every depth has at least one Trader.
 
+## Trader
+Sells 3 cards, 2 potions, a hot meal (heals 30% of your max HP) and removes a card for you, once each. You can only spend Ore from this run. Prices grow with depth just like Ore does.
+
+${table(['Depth', 'Common card', 'Uncommon card', 'Rare card', 'Potion', 'Hot meal', 'Remove a card'], [1, 2, 3, 4].map(d => [d, ...[18, 32, 55, 16, 18, 22].map(p => ore(p, d))]))}
 ## Events
 ${EVENTS.map(e => `### ${e.title}${NL}${e.text}${NL}${NL}${e.choices.map(c => '- ' + c.label).join(NL)}`).join(NL + NL)}
 
@@ -151,6 +163,22 @@ Adds a card to your deck for good. The first costs 80 Ore and each one after cos
 You can own one of each, and they all work together.
 
 ${table(['', 'Relic', 'Cost', 'What it does'], Object.keys(RELICS).map(k => [pic('relic_' + k, 44), `**${RELICS[k].name}**`, RELICS[k].cost, RELICS[k].desc]))}`);
+
+/* ---------- potions and prizes ---------- */
+Object.keys(BOONS).forEach(k => saveGlyph(BOONS[k].icon, '#8a5a10', '#d9a63c', 'prize_' + k));
+Object.keys(POTIONS).forEach(k => saveGlyph('potion', '#4a3018', POTIONS[k].color, 'potion_' + k));
+page('Potions-and-prizes.md', 'Potions and boss prizes', `Both last until you go home or lose. They come with you when you go on to the next depth.
+
+## Potions
+You can carry 2. Drinking one costs no energy, but it has to be your turn. The Healing Potion also works between fights.
+
+You find one after 35% of normal fights and after every elite, and the [Trader](Levels.md) sells them. If your belt is full you can swap.
+
+${table(['', 'Potion', 'What it does'], Object.keys(POTIONS).map(k => [pic('potion_' + k, 44), `**${POTIONS[k].name}**`, POTIONS[k].desc]))}
+## Boss prizes
+Beat a boss and you are offered 3 of these. Take one and go deeper, or go home instead. You can't get the same prize twice in a run, and they stack with your [relics](Upgrades.md).
+
+${table(['', 'Prize', 'What it does'], Object.keys(BOONS).map(k => [pic('prize_' + k, 44), `**${BOONS[k].name}**`, BOONS[k].desc]))}`);
 
 /* ---------- surface ---------- */
 Object.keys(DECOR).forEach(k => saveFig('d_' + k)); ['mine', 'shop', 'miner'].forEach(saveFig);
@@ -180,10 +208,11 @@ You're snowed in, and there's a mineshaft under the floor. Go down, win card fig
 - [Effects](Effects.md): Poison, Leech, Might and the rest
 - [Levels](Levels.md): depths, floors, rooms and events
 - [Upgrades](Upgrades.md): Workshop upgrades and relics
+- [Potions and prizes](Potions-and-prizes.md): what you carry on a run
 - [Surface](Surface.md): your base, idle Ore and decorations
 
 ## Controls
-${table(['Where', 'Key', 'Does'], [['Surface', 'WASD or arrows', 'Walk'], ['Surface', 'E', 'Enter what you are standing next to'], ['Surface', 'B', 'Build mode'], ['Fight', '1 to 9', 'Play that card, or pick that enemy'], ['Fight', 'E or Space', 'End your turn'], ['Fight', 'Esc', 'Cancel picking a target']])}
+${table(['Where', 'Key', 'Does'], [['Surface', 'WASD or arrows', 'Walk'], ['Surface', 'E', 'Enter what you are standing next to'], ['Surface', 'B', 'Build mode'], ['Fight', '1 to 9', 'Play that card, or pick that enemy'], ['Fight', 'E or Space', 'End your turn'], ['Fight', 'Q and W', 'Drink a potion (R and T too, with Deep Pockets)'], ['Fight', 'Esc', 'Cancel picking a target']])}
 Everything can also be done with the mouse, except walking.
 
 ---

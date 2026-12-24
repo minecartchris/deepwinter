@@ -1,6 +1,6 @@
 # Surface
 
-[Home](README.md) | [Cards](Cards.md) | [Enemies](Enemies.md) | [Effects](Effects.md) | [Levels](Levels.md) | [Upgrades](Upgrades.md) | [Surface](Surface.md)
+[Home](README.md) | [Cards](Cards.md) | [Enemies](Enemies.md) | [Effects](Effects.md) | [Levels](Levels.md) | [Upgrades](Upgrades.md) | [Potions and prizes](Potions-and-prizes.md) | [Surface](Surface.md)
 
 The snowy clearing above the mine is your base.
 

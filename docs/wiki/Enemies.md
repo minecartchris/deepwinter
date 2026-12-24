@@ -1,6 +1,6 @@
 # Enemies
 
-[Home](README.md) | [Cards](Cards.md) | [Enemies](Enemies.md) | [Effects](Effects.md) | [Levels](Levels.md) | [Upgrades](Upgrades.md) | [Surface](Surface.md)
+[Home](README.md) | [Cards](Cards.md) | [Enemies](Enemies.md) | [Effects](Effects.md) | [Levels](Levels.md) | [Upgrades](Upgrades.md) | [Potions and prizes](Potions-and-prizes.md) | [Surface](Surface.md)
 
 There are 13 enemies. The number above an enemy is exactly what it will hit you for this turn.
 
@@ -13,7 +13,7 @@ Found in **Veins**.
 
 <img src="img/frost_sprite.svg" width="120" alt="Frost Sprite">
 
-**HP** at depth 1 / 2 / 3 / 4: 14 / 18 / 21 / 25
+**HP** at depth 1 / 2 / 3 / 4: 14 / 19 / 24 / 29
 
 Every turn: Hits for **5**.
 
@@ -21,7 +21,7 @@ Every turn: Hits for **5**.
 
 <img src="img/icicle_bat.svg" width="120" alt="Icicle Bat">
 
-**HP** at depth 1 / 2 / 3 / 4: 11 / 14 / 17 / 19
+**HP** at depth 1 / 2 / 3 / 4: 11 / 15 / 19 / 23
 
 Every turn: Hits for **3**, 2 times.
 
@@ -29,7 +29,7 @@ Every turn: Hits for **3**, 2 times.
 
 <img src="img/snow_wisp.svg" width="120" alt="Snow Wisp">
 
-**HP** at depth 1 / 2 / 3 / 4: 9 / 11 / 14 / 16
+**HP** at depth 1 / 2 / 3 / 4: 9 / 12 / 15 / 18
 
 Repeats this order:
 
@@ -41,7 +41,7 @@ Repeats this order:
 
 <img src="img/blizzard_hound.svg" width="120" alt="Blizzard Hound">
 
-**HP** at depth 1 / 2 / 3 / 4: 16 / 20 / 24 / 28
+**HP** at depth 1 / 2 / 3 / 4: 16 / 22 / 27 / 33
 
 Repeats this order:
 
@@ -53,7 +53,7 @@ Repeats this order:
 
 <img src="img/pebble_golem.svg" width="120" alt="Pebble Golem">
 
-**HP** at depth 1 / 2 / 3 / 4: 24 / 30 / 36 / 42
+**HP** at depth 1 / 2 / 3 / 4: 24 / 32 / 41 / 49
 
 Repeats this order:
 
@@ -64,7 +64,7 @@ Repeats this order:
 
 <img src="img/frost_hexer.svg" width="120" alt="Frost Hexer">
 
-**HP** at depth 1 / 2 / 3 / 4: 16 / 20 / 24 / 28
+**HP** at depth 1 / 2 / 3 / 4: 16 / 22 / 27 / 33
 
 Repeats this order:
 
@@ -76,7 +76,7 @@ Repeats this order:
 
 <img src="img/venom_spider.svg" width="120" alt="Venom Spider">
 
-**HP** at depth 1 / 2 / 3 / 4: 14 / 18 / 21 / 25
+**HP** at depth 1 / 2 / 3 / 4: 14 / 19 / 24 / 29
 
 Repeats this order:
 
@@ -88,7 +88,7 @@ Repeats this order:
 
 <img src="img/ice_wraith.svg" width="120" alt="Ice Wraith">
 
-**HP** at depth 1 / 2 / 3 / 4: 18 / 23 / 27 / 32
+**HP** at depth 1 / 2 / 3 / 4: 18 / 24 / 31 / 37
 
 Repeats this order:
 
@@ -106,7 +106,7 @@ Found in **Deep Veins**, from floor 5 down.
 
 <img src="img/frost_troll.svg" width="120" alt="Frost Troll">
 
-**HP** at depth 1 / 2 / 3 / 4: 45 / 57 / 68 / 79
+**HP** at depth 1 / 2 / 3 / 4: 45 / 61 / 77 / 93
 
 Repeats this order:
 
@@ -118,7 +118,7 @@ Repeats this order:
 
 <img src="img/yeti.svg" width="120" alt="Yeti">
 
-**HP** at depth 1 / 2 / 3 / 4: 54 / 68 / 81 / 95
+**HP** at depth 1 / 2 / 3 / 4: 54 / 73 / 92 / 111
 
 Repeats this order:
 
@@ -129,13 +129,13 @@ Repeats this order:
 **Groups you can meet:** Frost Troll; Yeti; Pebble Golem + Frost Hexer; Ice Wraith + Blizzard Hound.
 
 ## Bosses
-One waits on floor 9 of every depth. They take turns: depth 1 is the Hoarfrost Warden, depth 2 is the Frozen Titan, depth 3 is the Blizzard Serpent, then it starts over.
+One waits on floor 9 of every depth, and each changes its moves once it drops to half HP. The gold line on its HP bar marks the spot. They take turns: depth 1 is the Hoarfrost Warden, depth 2 is the Frozen Titan, depth 3 is the Blizzard Serpent, then it starts over.
 
 ### Hoarfrost Warden
 
 <img src="img/hoarfrost_warden.svg" width="120" alt="Hoarfrost Warden">
 
-**HP** at depth 1 / 2 / 3 / 4: 72 / 90 / 108 / 126
+**HP** at depth 1 / 2 / 3 / 4: 86 / 116 / 146 / 176
 
 Repeats this order:
 
@@ -143,11 +143,17 @@ Repeats this order:
 2. Gains **10** block
 3. Hits for **6**, 2 times
 
+**At half HP:** The Warden throws down its shield! On its next move it switches to this order:
+
+1. Hits for **13**
+2. Hits for **5**, 3 times
+3. Gains **1** Might
+
 ### Frozen Titan
 
 <img src="img/frozen_titan.svg" width="120" alt="Frozen Titan">
 
-**HP** at depth 1 / 2 / 3 / 4: 77 / 96 / 115 / 134
+**HP** at depth 1 / 2 / 3 / 4: 92 / 124 / 156 / 188
 
 Repeats this order:
 
@@ -156,11 +162,17 @@ Repeats this order:
 3. Hits for **9**, 2 times
 4. Gains **16** block
 
+**At half HP:** The Titan starts to crack! On its next move it switches to this order:
+
+1. Hits for **6**, 3 times
+2. Gives you **1** Weak
+3. Hits for **18**
+
 ### Blizzard Serpent
 
 <img src="img/blizzard_serpent.svg" width="120" alt="Blizzard Serpent">
 
-**HP** at depth 1 / 2 / 3 / 4: 74 / 93 / 111 / 130
+**HP** at depth 1 / 2 / 3 / 4: 89 / 121 / 152 / 183
 
 Repeats this order:
 
@@ -168,3 +180,9 @@ Repeats this order:
 2. Gives you **2** Weak
 3. Gains **1** Might
 4. Hits for **15**
+
+**At half HP:** The Serpent coils for the kill! On its next move it switches to this order:
+
+1. Hits for **4**, 4 times
+2. Gives you **1** Vulnerable
+3. Hits for **16**

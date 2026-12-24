@@ -18,11 +18,18 @@ function _simPickTarget(def) {
   return live.reduce((a, b) => (S.enemies[a].hp >= S.enemies[b].hp ? a : b));    // debuff the biggest
 }
 function _handIndexOf(pred) {
-  for (let i = 0; i < S.hand.length; i++) { const d = CARDS[S.hand[i].id]; if (CARDS[S.hand[i].id] && pred(d, S.hand[i], i)) return i; }
+  for (let i = 0; i < S.hand.length; i++) { const d = CARDS[S.hand[i].id]; if (d && canPlay(S.hand[i]) && pred(d, S.hand[i], i)) return i; }
   return -1;
+}
+function _simPotions() {
+  const big = S.node.type === 'boss' || S.node.type === 'elite';
+  for (let i = RUN.potions.length - 1; i >= 0 && SCREEN === 'combat'; i--) {
+    if (RUN.potions[i] === 'healing' ? S.player.hp < S.player.maxHp * 0.4 : big || S.player.hp < S.player.maxHp * 0.3) drinkPotion(i);
+  }
 }
 function _simTurn() {
   let safety = 0;
+  _simPotions();
   while (SCREEN === 'combat' && safety++ < 40) {
     const p = S.player;
     const inc = incomingDamage();
@@ -36,7 +43,7 @@ function _simTurn() {
       if (bi >= 0) { playCard(bi, 0); continue; }
     }
     // 2) cheap utility: 0-cost draw/buff/debuff
-    const ui = _handIndexOf(d => d.cost === 0 && d.type === 'skill' && !d.block && d.cost <= p.energy);
+    const ui = _handIndexOf(d => d.cost === 0 && d.type === 'skill' && !d.block && (!d.hpCost || p.hp > 25) && d.cost <= p.energy);
     if (ui >= 0) { const d = CARDS[S.hand[ui].id]; playCard(ui, d.target === 'enemy' ? _simPickTarget(d) : 0); continue; }
     // 3) attack the weakest living enemy
     const ai = _handIndexOf(d => d.type === 'attack' && d.cost <= p.energy);
@@ -55,13 +62,15 @@ function _simChooseNode(floor) {
   const hpFrac = RUN.hp / RUN.maxHp;
   if (hpFrac < 0.45) { const c = floor.findIndex(n => n.type === 'camp'); if (c >= 0) return c; }
   if (hpFrac > 0.7) { const e = floor.findIndex(n => n.type === 'elite'); if (e >= 0) return e; }
-  for (const t of ['treasure', 'battle', 'event', 'camp']) {
+  if (RUN.ore >= traderPrice(35)) { const t = floor.findIndex(n => n.type === 'trader'); if (t >= 0) return t; }
+  for (const t of ['treasure', 'battle', 'event', 'camp', 'trader']) {
     const i = floor.findIndex(n => n.type === t);
     if (i >= 0) return i;
   }
   return 0;
 }
 function _simReward() {
+  if (REWARD.potion && RUN.potions.length < potionSlots()) takePotion();
   if (!canAddCard()) { skipReward(); return; }
   const ids = REWARD.ids;
   if (deckCount() >= 20 && Math.random() < 0.5) { skipReward(); return; }  // avoid over-diluting
@@ -74,6 +83,11 @@ function _simCamp() {
   if (RUN.hp < RUN.maxHp * 0.6) { campHeal(); return; }
   const i = RUN.deck.findIndex(c => !c.upg);
   if (i >= 0) campUpgrade(i); else campHeal();
+}
+function _simTrader() {
+  if (RUN.hp < RUN.maxHp * 0.65) traderMeal();
+  TRADER.stock.forEach((it, i) => { if (it.kind === 'potion' || CARDS[it.id].rarity !== 'common') traderBuy(i); });
+  advanceFloor();
 }
 function _simEvent() { eventChoice(0); continueEvent(); }
 
@@ -89,7 +103,8 @@ function simRun(maxDepth) {
     else if (SCREEN === 'reward') _simReward();
     else if (SCREEN === 'camp') _simCamp();
     else if (SCREEN === 'event') _simEvent();
-    else if (SCREEN === 'victory') { log.won = true; log.depth = RUN.depth; if (RUN.depth >= maxDepth) break; descendAgain(); }
+    else if (SCREEN === 'trader') _simTrader();
+    else if (SCREEN === 'victory') { log.won = true; log.depth = RUN.depth; if (RUN.depth >= maxDepth) break; descendAgain(RUN.prizes[0]); }
     else if (SCREEN === 'over') { log.died = true; log.depth = RUN.depth; break; }
     else break;
   }

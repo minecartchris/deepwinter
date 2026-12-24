@@ -20,6 +20,12 @@ const GLYPH = {
   pick: PICK,
   heavypick: `<path ${B} d="M28 14h8l2 46H26z"/><path ${A} d="M1 32C8 13 20 5 32 5s24 8 31 27C52 24 43 21 32 21S12 24 1 32z"/><path ${B} d="M24 7h16v14H24z"/>`,
   barbpick: `${PICK}<path ${A} d="M8 40l9 4-8 6zM56 38l-9 4 8 6zM20 52l8 1-5 8z"/>`,
+  pact: `<g transform="translate(7 2) scale(.78)">${HEART}</g><path fill="var(--g2)" d="M37 12L20 36h11l-5 24 22-31H37z"/>`,
+  thorns: `<path ${A} d="M32 14l14 5v13c0 10-6 15-14 19-8-4-14-9-14-19V19z"/><path ${B} d="M32 1l5 10H27zM4 16l12 2-5 9zM60 16l-12 2 5 9zM3 42l12-5 1 11zM61 42l-12-5-1 11zM32 63l5-9H27z"/>`,
+  feast: `<path ${B} d="M4 34h56c0 14-10 22-18 24H22C14 56 4 48 4 34z"/><path ${A} d="M2 30h60v6H2z"/><g transform="translate(17 0) scale(.46)">${HEART}</g>`,
+  echo: `<path ${B} d="M10 6h30v42H10z"/><path ${A} d="M24 16h30v42H24z"/><path fill="var(--g2)" d="M41 24L30 40h8l-3 12 13-17h-8z"/>`,
+  snowball: `<circle cx="38" cy="36" r="20" ${A}/><path ${B} d="M38 16a20 20 0 0 1 0 40c9-6 13-12 13-20S47 21 38 16z"/><path ${LINE} d="M4 20h12M2 34h11M6 48h12"/>`,
+  potion: `<path fill="#d9c39a" d="M23 3h18v9H23z"/><path fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" d="M26 13v11L10 48c-4 7 0 13 7 13h30c7 0 11-6 7-13L38 24V13"/><path ${B} d="M19 40h26l6 10c2 4 0 8-4 8H17c-4 0-6-4-4-8z"/>`,
   moss: `<path ${B} d="M4 60c0-14 12-20 28-20s28 6 28 20z"/><path ${LINE} d="M18 42V26M32 40V16M46 42V28"/><circle cx="18" cy="22" r="7" ${A}/><circle cx="32" cy="11" r="8" ${A}/><circle cx="46" cy="24" r="7" ${A}/>${DROP(12, 54, .5)}${DROP(33, 54, .5)}${DROP(52, 54, .5)}`,
   roots: `<path ${LINE} stroke-width="6" d="M32 4v22M32 26C28 40 12 38 8 58M32 26c4 14 20 12 24 32M32 26c-2 14-10 22-8 34M32 26c2 14 10 22 8 34"/><path ${B} d="M20 4h24l-6 14H26z"/>`,
   venompick: `${PICK}${DROP(12, 46, 1)}${DROP(52, 42, .75)}`,
@@ -86,6 +92,7 @@ const CARD_ART = {
   kindling: 'flame', venom_pick: 'venompick', toxic_cloud: 'cloud', detonate: 'blast', expose: 'target',
   bash: 'hammer', hamstring: 'slash', sharpen: 'whet', war_cry: 'horn', mend: 'mend', siphon: 'siphon',
   barbed_pick: 'barbpick', leech_moss: 'moss', hungry_roots: 'roots',
+  snowball: 'snowball', blood_pact: 'pact', thorn_coat: 'thorns', feast: 'feast', echo: 'echo',
   surge: 'bolt', reap: 'scythe', bulwark: 'wall', lifedrain: 'drain', avalanche: 'mountain', rampage: 'claw',
 };
 
@@ -182,6 +189,10 @@ const FIG = {
     <circle cx="90" cy="40" r="7" fill="${GLOW}"/><path fill="${INK}" d="M89 34h3v13h-3z"/><path fill="#eaf6ff" d="M48 64h9l-3 16zM64 69h9l-3 16z"/>`,
 };
 
+/* the Warden without its shield, for its second phase */
+FIG.hoarfrost_warden_rage = FIG.hoarfrost_warden.split('\n').map(l => l.indexOf('M4 66l30-8') < 0 ? l
+  : `<path fill="${MID}" d="M36 62L14 82l-4 36 14 6 10-26 14-12z"/><circle cx="18" cy="124" r="11" fill="#c4d9f2"/>`).join('\n');
+
 /* ---------- things on the surface (same 160×160 box) ---------- */
 Object.assign(FIG, {
   mine: `<path fill="#6d7f9b" d="M0 150L22 70 60 30l44-14 36 40 20 94z"/><path fill="#e6eefa" d="M22 70l38-40 44-14 36 40-18 4-16-14-14 14-18-12-14 18-16-6z"/>
@@ -192,6 +203,10 @@ Object.assign(FIG, {
     <path fill="#4a2c14" d="M4 80L80 22l76 58z"/><path fill="#e6eefa" d="M4 80L80 22l76 58-14 2-12-12-14 8-16-14-20 10-18-10-16 14-14-8-14 12z"/>
     <path fill="#3a2210" d="M90 98h28v52H90z"/><circle cx="112" cy="126" r="3" fill="#ffd569"/><path fill="#ffd569" d="M36 96h38v28H36z"/><path fill="#3a2210" d="M53 96h4v28h-4zM36 108h38v4H36z"/>`,
   fire: `<path fill="#5a3a20" d="M20 136l112-22 4 14-112 22zM28 114l112 22-4 14-112-22z"/><path fill="#ff8a2b" d="M82 18c6 32 40 42 36 76-3 22-20 32-38 32s-34-10-38-32c-3-22 14-30 20-50 10 8 12 14 12 22 8-14 10-30 8-48z"/><path fill="#ffd569" d="M80 66c6 18 20 22 18 38-1 12-9 18-18 18s-17-6-18-18c-1-14 12-20 18-38z"/>`,
+  trader: `<path fill="#6e4726" d="M104 44h34v96h-34z"/><path fill="#a87242" d="M100 38h42v16h-42zM100 84h42v8h-42z"/><path fill="#c0392b" d="M106 58h12v20h-12z"/><path fill="#6fc3f7" d="M122 62h10v16h-10z"/>
+    <path fill="#3d5a3a" d="M70 28c26 0 36 26 38 60l8 62H26l8-62c2-34 10-60 36-60z"/><path fill="#2c4229" d="M72 28c24 0 34 26 36 60l8 62H78c8-40 6-90-6-122z"/>
+    <path fill="#1a120b" d="M48 52c4-20 42-20 46 0 2 20-8 30-23 30S46 72 48 52z"/><circle cx="63" cy="58" r="4" fill="#ffd569"/><circle cx="80" cy="58" r="4" fill="#ffd569"/><path fill="#b9a98c" d="M56 70h31c0 16-6 26-16 34-10-8-15-18-15-34z"/>
+    <path fill="#4b6e47" d="M34 92l-10 28 20 8 10-22z"/><circle cx="34" cy="126" r="8" fill="#e9c39b"/><circle cx="26" cy="118" r="7" fill="#ffd35a"/>`,
   d_lantern: `<path fill="#4a3018" d="M74 50h10v100H74z"/><path fill="none" stroke="#4a3018" stroke-width="8" d="M79 54c0-22 34-22 34 0"/><path fill="#33261a" d="M98 56h30v8H98zM98 104h30v8H98z"/><path fill="#ffd569" d="M101 64h24v40h-24z"/><path fill="#fff3c4" d="M108 72h10v24h-10z"/>`,
   d_torch: `<path fill="#6e4726" d="M70 74h20l-6 76h-8z"/><path fill="#33261a" d="M64 70h32v14H64z"/><path fill="#ff8a2b" d="M80 6c4 22 26 28 22 50-2 14-12 18-22 18s-20-4-22-18c-2-14 10-20 12-32 6 4 8 8 8 14 4-10 4-20 2-32z"/><path fill="#ffd569" d="M80 38c4 12 12 14 10 24-1 7-5 10-10 10s-9-3-10-10c-1-9 7-12 10-24z"/>`,
   d_crate: `<path fill="#a87242" d="M26 46h108v104H26z"/><path fill="#6e4726" d="M26 46h108v14H26zM26 136h108v14H26zM26 46h14v104H26zM120 46h14v104h-14zM40 126l70-66h10v10l-70 66H40z"/><path fill="#e6eefa" d="M22 40h116v10l-16 4-20-4-24 5-26-5-20 5-10-5z"/>`,
