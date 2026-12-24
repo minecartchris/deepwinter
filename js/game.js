@@ -19,7 +19,7 @@ const app = () => document.getElementById('app');
 
 /* queue a floating number; flushed once the DOM is rendered */
 function pushFx(f) { pendingFx.push(f); }
-const FX_COLOR = { dmg: '#ffd7c8', big: '#ff8a7a', poison: '#9fe08a', chill: '#bfe8ff', heal: '#8ff0b5', vuln: '#ffb579', weak: '#c3a9ff' };
+const FX_COLOR = { dmg: '#ffd7c8', big: '#ff8a7a', poison: '#9fe08a', chill: '#bfe8ff', heal: '#8ff0b5', vuln: '#ffb579', weak: '#c3a9ff', leech: '#ff7f9f' };
 function flushFx() {
   if (!window.spawnFloatAt) { pendingFx = []; return; }
   const stacked = {};                  // several numbers on one target sit above each other
@@ -28,7 +28,7 @@ function flushFx() {
     const el = f.player ? document.getElementById('playerCard') : document.querySelector('[data-ei="' + f.ei + '"]');
     if (!el) return;
     spawnFloatAt(el, f.text, f.cls, stacked[who] - 1);
-    if (!f.player && window.spawnParticlesAt && (f.cls === 'dmg' || f.cls === 'big' || f.cls === 'poison')) {
+    if (!f.player && window.spawnParticlesAt && (f.cls === 'dmg' || f.cls === 'big' || f.cls === 'poison' || f.cls === 'leech')) {
       spawnParticlesAt(el, FX_COLOR[f.cls] || '#fff', f.cls === 'big' ? 10 : 6);
     }
   });
@@ -103,13 +103,6 @@ function fxDamage(ti, n) {
 function fxDamageAll(n, chill) {
   livingIdx().forEach(i => { fxDamage(i, n); if (chill) fxChill(i, chill); });
 }
-/* damage that ignores block and modifiers (poison ticks) */
-function fxPierce(ti, n) {
-  const e = S.enemies[ti];
-  if (!e || e.hp <= 0 || n <= 0) return;
-  e.hp = Math.max(0, e.hp - n);
-  pushFx({ ei: ti, text: '-' + n, cls: 'poison' }); e._flash = true;
-}
 function fxBlock(n) { S.player.block += n; if (window.sfx) sfx.block(); }
 function fxChill(ti, n) {
   const e = S.enemies[ti];
@@ -118,6 +111,10 @@ function fxChill(ti, n) {
 function fxPoison(ti, n) {
   const e = S.enemies[ti];
   if (e && e.hp > 0) { e.poison = (e.poison || 0) + n; pushFx({ ei: ti, text: 'Poison +' + n, cls: 'poison' }); }
+}
+function fxLeech(ti, n) {
+  const e = S.enemies[ti];
+  if (e && e.hp > 0) { e.leech = (e.leech || 0) + n; pushFx({ ei: ti, text: 'Leech +' + n, cls: 'leech' }); }
 }
 function fxVuln(ti, n) {
   const e = S.enemies[ti];
@@ -226,26 +223,27 @@ function idleRate() { return 0.05 * (META.deepest || 0) * minerMult() * (1 + sur
 /* upgrade definitions (cost + effect scale by current level) */
 const UPG = {
   miners: {
-    name: 'Hire Miners', emoji: '⛏️', max: 10,
+    name: 'Hire Miners', icon: 'pick', max: 10,
     desc: l => `Idle rate ×${(1 + 0.5 * l).toFixed(1)} → <b>×${(1 + 0.5 * (l + 1)).toFixed(1)}</b>`,
     cost: l => Math.round(100 * Math.pow(1.6, l)),
   },
   shaft: {
-    name: 'Reinforce Shaft', emoji: '🪜', max: 5,
+    name: 'Reinforce Shaft', icon: 'ladder', max: 5,
     desc: l => `Start runs <b>${l + 1}</b> floor(s) deeper (now ${l})`,
     cost: l => Math.round(150 * Math.pow(1.9, l)),
   },
   lantern: {
-    name: 'Deepen Lantern', emoji: '🏮', max: 12,
+    name: 'Deepen Lantern', icon: 'lantern', max: 12,
     desc: l => `Max HP ${58 + 8 * l} → <b>${58 + 8 * (l + 1)}</b>`,
     cost: l => Math.round(120 * Math.pow(1.5, l)),
   },
   satchel: {
-    name: 'Bigger Satchel', emoji: '🎒', max: 10,
+    name: 'Bigger Satchel', icon: 'satchel', max: 10,
     desc: l => `Card limit ${14 + 3 * l} → <b>${14 + 3 * (l + 1)}</b>`,
     cost: l => Math.round(130 * Math.pow(1.7, l)),
   },
 };
+function ore(n) { return glyph('ore', 'gold') + ' ' + Math.floor(n); }   // an Ore amount with its icon
 function forgeCost() { return Math.round(80 * Math.pow(1.35, forgedCount())); }
 
 function buyUpg(key) {
@@ -399,7 +397,7 @@ function startCombat(node) {
   const enemies = node.encounter.map(key => {
     const base = ENEMIES[key];
     const hp = Math.round(base.hp * mult);
-    return { key, name: base.name, emoji: base.emoji, hp, maxHp: hp, block: 0, chill: 0, poison: 0, weak: 0, vuln: 0, _t: 0, intent: null };
+    return { key, name: base.name, emoji: base.emoji, hp, maxHp: hp, block: 0, chill: 0, poison: 0, leech: 0, might: 0, weak: 0, vuln: 0, _t: 0, intent: null };
   });
   const maxEnergy = 3 + (hasRelic('miners_grit') ? 1 : 0);      // relic: +1 energy
   S = {
@@ -421,8 +419,9 @@ function startCombat(node) {
   render();
 }
 
-function effAtk(e) {   // an enemy's attack value after Weak
-  return e.weak > 0 ? Math.floor(e.intent.value * 0.75) : e.intent.value;
+function effAtk(e) {   // one hit from an enemy: its attack plus Might, then Weak
+  const v = e.intent.value + (e.might || 0);
+  return e.weak > 0 ? Math.floor(v * 0.75) : v;
 }
 function newRound() {
   S.enemies.forEach(e => {
@@ -496,27 +495,32 @@ function endTurn() {
   pending = null;
   S.hand.forEach(c => S.discard.push(c));
   S.hand = [];
-  // player debuffs last until the end of the turn
-  if (S.player.weak > 0) S.player.weak--;
-  if (S.player.vuln > 0) S.player.vuln--;
+  if (S.player.weak > 0) S.player.weak--;     // Weak has done its work on this turn's attacks
   enemyTurn();
 }
 function enemyTurn() {
-  // poison ticks at the start of the enemies' turn
-  S.enemies.forEach(e => { if (e.hp > 0 && e.poison > 0) fxPierceEnemy(e); });
+  // poison and leech bite before the enemies act
+  S.enemies.forEach(e => {
+    if (e.hp > 0 && e.poison > 0) drainEnemy(e, 'poison');
+    if (e.hp > 0 && e.leech > 0) fxHeal(drainEnemy(e, 'leech'));
+  });
   if (livingIdx().length === 0) { render(); flushFx(); winBattle(); return; }
 
-  S.enemies.forEach(e => {
-    if (e.hp <= 0 || !e.intent) return;
-    if (e.intent.type === 'attack') {
-      const per = Math.max(0, effAtk(e) - e.chill);
-      for (let h = 0; h < (e.intent.hits || 1); h++) damagePlayer(per);
-    } else if (e.intent.type === 'debuff') {
-      if (e.intent.stat === 'vuln') { S.player.vuln += e.intent.value; pushFx({ player: true, text: 'Vulnerable +' + e.intent.value, cls: 'vuln' }); }
-      else { S.player.weak += e.intent.value; pushFx({ player: true, text: 'Weak +' + e.intent.value, cls: 'weak' }); }
-      S._phurt = true;
-    } else if (e.intent.type === 'buff') {
-      e.might = (e.might || 0) + e.intent.value;   // enemy strengthens (adds to its attacks)
+  const wasVuln = S.player.vuln > 0;
+  const acting = S.enemies.filter(e => e.hp > 0 && e.intent);
+  // every attack lands before any new debuff, so the HP preview is always right
+  acting.filter(e => e.intent.type === 'attack').forEach(e => {
+    const per = Math.max(0, effAtk(e) - e.chill);
+    for (let h = 0; h < (e.intent.hits || 1); h++) damagePlayer(per);
+  });
+  if (wasVuln) S.player.vuln--;        // wears off only after it has mattered for a round
+  acting.forEach(e => {
+    const it = e.intent;
+    if (it.type === 'debuff') {
+      S.player[it.stat] += it.value; S._phurt = true;
+      pushFx({ player: true, text: STATUS_INFO[it.stat][0] + ' +' + it.value, cls: it.stat });
+    } else if (it.type === 'buff') {
+      e.might = (e.might || 0) + it.value;   // added to its attacks in effAtk
     }
   });
   S.enemies.forEach(e => {
@@ -528,14 +532,14 @@ function enemyTurn() {
   render();
   flushFx();
 }
-/* poison tick helper */
-function fxPierceEnemy(e) {
-  const dmg = e.poison;
-  e.hp = Math.max(0, e.hp - dmg);
+/* poison / leech tick: ignores block, then drops by 1. Returns the HP really lost. */
+function drainEnemy(e, kind) {
+  const dmg = Math.min(e.hp, e[kind]);
+  e.hp -= dmg;
   if (e.hp === 0 && !e._dead) { e._dead = true; e._justDied = true; META.stats.foesSlain++; }
-  e.poison--;
-  const ti = S.enemies.indexOf(e);
-  pushFx({ ei: ti, text: '-' + dmg, cls: 'poison' }); e._flash = true;
+  e[kind]--;
+  pushFx({ ei: S.enemies.indexOf(e), text: '-' + dmg, cls: kind }); e._flash = true;
+  return dmg;
 }
 function damagePlayer(n) {
   let dmg = n;
@@ -621,6 +625,7 @@ function continueEvent() { advanceFloor(); }
    ============================================================ */
 function render() {
   document.body.classList.toggle('in-combat', SCREEN === 'combat');
+  document.body.classList.toggle('in-mine', SCREEN !== 'title' && SCREEN !== 'hub');
   if (SCREEN === 'title') return renderTitle();
   if (SCREEN === 'hub') return startSurface();
   if (SCREEN === 'map') return renderMap();
@@ -655,8 +660,8 @@ function renderTitle() {
       </svg>
       <h1 class="logo">DEEP<span>WINTER</span></h1>
       <p class="tagline">Snowed in. There's a mineshaft under the floor. Go down.</p>
-      <div class="meta-line">🪙 ${Math.floor(META.ore)} Ore · ⛰️ depth ${META.deepest}${META.stats.runsWon > 0 ? ` · 🏆 ${META.stats.runsWon} bosses beaten` : ''}</div>
-      <button class="btn big" onclick="gotoHub()">🕯️ Enter the Mine</button>
+      <div class="meta-line">${statLine([['ore', 'gold', Math.floor(META.ore) + ' Ore'], ['stairs', 'steel', 'Depth ' + META.deepest], ['crown', 'gold', META.stats.runsWon + ' bosses beaten']])}</div>
+      <button class="btn big" onclick="gotoHub()">Enter the mine</button>
       <div class="choices">
         <button class="btn ghost" onclick="openHelp()">How to play</button>
         <button class="btn ghost" onclick="openDeck()">Your deck</button>
@@ -684,11 +689,11 @@ function renderShopModal() {
     const can = !maxed && META.ore >= c;
     return `
       <div class="shop-row">
-        <div class="shop-ic">${u.emoji}</div>
+        <div class="shop-ic">${glyph(u.icon)}</div>
         <div class="shop-txt"><b>${u.name}</b> <span class="lvl">Lv ${lvl}${maxed ? ' (max)' : ''}</span>
           <div class="shop-desc">${u.desc(lvl)}</div></div>
         <button class="btn buy ${can ? '' : 'off'}" ${can ? `onclick="buyUpg('${key}')"` : 'disabled'}>
-          ${maxed ? 'Maxed' : '🪙 ' + c}</button>
+          ${maxed ? 'Maxed' : ore(c)}</button>
       </div>`;
   }).join('');
 
@@ -698,11 +703,11 @@ function renderShopModal() {
   const canForge = !deckFull && META.ore >= fc;
   const forgeRow = `
     <div class="shop-row">
-      <div class="shop-ic">🔨</div>
+      <div class="shop-ic">${glyph('hammer')}</div>
       <div class="shop-txt"><b>Forge a Card</b> <span class="lvl">deck ${deckCount()}/${deckCap()}</span>
-        <div class="shop-desc">${deckFull ? 'Satchel full — expand it above.' : 'Permanently add a card to your deck.'}</div></div>
+        <div class="shop-desc">${deckFull ? 'Your satchel is full. Make it bigger above.' : 'Permanently add a card to your deck.'}</div></div>
       <button class="btn buy ${canForge ? '' : 'off'}" ${canForge ? '' : 'disabled'} onclick="openForge()">
-        ${deckFull ? 'Full' : '🪙 ' + fc}</button>
+        ${deckFull ? 'Full' : ore(fc)}</button>
     </div>`;
 
   // relic rows
@@ -711,10 +716,10 @@ function renderShopModal() {
     const can = !owned && META.ore >= r.cost;
     return `
       <div class="shop-row ${owned ? 'owned' : ''}">
-        <div class="shop-ic">${r.emoji}</div>
+        <div class="shop-ic">${glyph(r.icon)}</div>
         <div class="shop-txt"><b>${r.name}</b> <div class="shop-desc">${r.desc}</div></div>
         <button class="btn buy ${can ? '' : 'off'}" ${owned ? 'disabled' : (can ? `onclick="buyRelic('${id}')"` : 'disabled')}>
-          ${owned ? 'Owned' : '🪙 ' + r.cost}</button>
+          ${owned ? 'Owned' : ore(r.cost)}</button>
       </div>`;
   }).join('');
 
@@ -722,9 +727,9 @@ function renderShopModal() {
   const forgeCards = FORGE_POOL.map(id => cardButton(id, false, `buyForge('${id}')`)).join('');
 
   const body = shopView === 'forge'
-    ? `<h3 class="shaft-h" style="margin:4px 0 12px">🔨 Forge a card into your deck — 🪙 ${fc}</h3>
+    ? `<h3 class="shaft-h" style="margin:4px 0 12px">Forge a card into your deck for ${ore(fc)}</h3>
        <div class="reward-cards">${forgeCards}</div>
-       <div class="center"><button class="btn ghost" onclick="backToShop()">← Back</button></div>`
+       <div class="center"><button class="btn ghost" onclick="backToShop()">Back</button></div>`
     : `<div class="shop">${upgRows}${forgeRow}${relicRows}</div>`;
 
   let m = document.getElementById('shopModal');
@@ -733,8 +738,8 @@ function renderShopModal() {
     <div class="modal-backdrop" onclick="closeWorkshop()"></div>
     <div class="modal-card">
       <button class="modal-close" onclick="closeWorkshop()" aria-label="Close">✕</button>
-      <h2>🔧 Workshop</h2>
-      <div class="rate">🪙 ${Math.floor(META.ore)} Ore${META.deepest > 0 ? ` · ${(rate * 60).toFixed(1)}/min idle` : ' · descend to start the mine'}</div>
+      <h2>Workshop</h2>
+      <div class="rate">${ore(META.ore)} Ore${META.deepest > 0 ? `, earning ${(rate * 60).toFixed(1)} a minute` : '. Descend once to start earning more.'}</div>
       ${body}
     </div>`;
 }
@@ -782,31 +787,21 @@ function openDeck() {
   infoModal(`Your deck: ${deckCount()} of ${deckCap()} cards`, `<div class="reward-cards deck-view">${list}</div>`);
 }
 function openHelp() {
-  const gloss = [
-    ['💪', 'Might', 'Adds to the damage of each of your attacks.'],
-    ['💧', 'Weak', "That fighter's attacks deal 25% less."],
-    ['🎯', 'Vulnerable', 'That fighter takes 50% more attack damage.'],
-    ['☠', 'Poison', 'Loses that much HP at the start of its turn (ignores block), then drops by 1.'],
-    ['❄', 'Chill', "Reduces an enemy's next attack."],
-    ['✚', 'Regen', 'Heal that much at the start of your turn.'],
-    ['🛡', 'Block', 'Soaks damage this turn, then resets.'],
-  ].map(([e, n, d]) => `<div class="gloss"><span class="ge">${e}</span><span><b>${n}</b> — ${d}</span></div>`).join('');
+  const names = Object.assign({ block: ['Block', 'Soaks damage before your HP does. Gone next turn'] }, STATUS_INFO);
+  const gloss = Object.keys(names).map(k => `<div class="gloss"><span class="badge ${k}">${names[k][0]}</span><span>${names[k][1]}.</span></div>`).join('');
   infoModal('How to play', `
     <p class="tagline">Descend the mine, win card battles, and bank Ore. Spend it at the Workshop and build up your surface. Your deck and all progress are permanent.</p>
     <h3 class="gloss-h">Combat</h3>
-    <p class="help-p">Each turn you get ⚡3 energy and draw 5 cards. Play cards by clicking or pressing <b>1–9</b>, then <b>End Turn (E)</b>. Enemies show their intent above them — react with attacks and block. Clear the floors and beat the boss at the bottom.</p>
+    <p class="help-p">Each turn you get 3 energy and draw 5 cards. Play them by clicking or pressing <b>1–9</b>, then press <b>E</b> to end your turn. The number above an enemy is what it will hit you for. Get through the floors and beat the boss at the bottom.</p>
     <h3 class="gloss-h">Surface</h3>
     <p class="help-p">Move with <b>WASD / arrows</b>. Walk into the Mine Shaft (<b>E</b>) to descend, the Workshop (<b>E</b>) to buy upgrades, and press <b>B</b> to build. Some structures boost your idle Ore or Max HP.</p>
     <h3 class="gloss-h">Statuses</h3>
     <div class="gloss-list">${gloss}</div>
-    <h3 class="gloss-h">Record</h3>
-    <div class="gloss-list">
-      <div class="gloss"><span class="ge">🏆</span><span>Bosses beaten: <b>${META.stats.runsWon}</b></span></div>
-      <div class="gloss"><span class="ge">⚔️</span><span>Foes slain: <b>${META.stats.foesSlain}</b></span></div>
-      <div class="gloss"><span class="ge">🂠</span><span>Cards played: <b>${META.stats.cardsPlayed}</b></span></div>
-      <div class="gloss"><span class="ge">⛰️</span><span>Deepest depth: <b>${META.deepest}</b> · runs lost: <b>${META.stats.runsLost}</b></span></div>
+    <h3 class="gloss-h">Your record</h3>
+    <div class="record">
+      ${statLine([['crown', 'gold', META.stats.runsWon + ' bosses beaten'], ['skull', 'cream', META.stats.foesSlain + ' enemies beaten'], ['cards', 'cream', META.stats.cardsPlayed + ' cards played'], ['stairs', 'steel', 'Deepest: ' + META.deepest], ['heart', 'red', META.stats.runsLost + ' runs lost']])}
     </div>
-    <div class="center" style="margin-top:20px"><button class="btn ghost danger" onclick="resetSave()">🗑 Reset all progress</button></div>
+    <div class="center" style="margin-top:20px"><button class="btn ghost danger" onclick="resetSave()">Reset all progress</button></div>
   `);
 }
 function resetSave() {
@@ -816,13 +811,15 @@ function resetSave() {
   location.reload();
 }
 
+/* a row of stats, each icon in its own colour */
+function statLine(items) { return items.map(i => `<span class="stat">${glyph(i[0], i[1])} ${i[2]}</span>`).join(''); }
 function runHeader() {
   const floor = Math.min(RUN.floorIndex + 1, RUN.map.length);
   return `<div class="runbar">
-    <span>${glyph('stairs')} Depth ${RUN.depth}, floor ${floor} of ${RUN.map.length}</span>
-    <span class="rb-hp">${glyph('heart')} ${RUN.hp}/${RUN.maxHp}</span>
-    <button class="rb-deck" onclick="openDeck()" title="View your deck">${glyph('cards')} Deck ${deckCount()}/${deckCap()}</button>
-    <span class="rb-ore">${glyph('ore')} ${RUN.ore} Ore</span>
+    <span>${glyph('stairs', 'steel')} Depth ${RUN.depth}, floor ${floor} of ${RUN.map.length}</span>
+    <span class="rb-hp">${glyph('heart', 'red')} ${RUN.hp}/${RUN.maxHp}</span>
+    <button class="rb-deck" onclick="openDeck()" title="View your deck">${glyph('cards', 'cream')} Deck ${deckCount()}/${deckCap()}</button>
+    <span class="rb-ore">${glyph('ore', 'gold')} ${RUN.ore} Ore</span>
   </div>`;
 }
 
@@ -857,22 +854,29 @@ function renderMap() {
 }
 
 /* what one hit from this enemy will really do, after Weak, Chill and your Vulnerable.
-   Your Vulnerable drops by 1 when you end the turn, before enemies act. */
+   Shown live above the enemy. */
 function hitValue(e) {
   let per = Math.max(0, effAtk(e) - e.chill);
-  if (S.player.vuln > 1) per = Math.ceil(per * 1.5);
+  if (S.player.vuln > 0) per = Math.ceil(per * 1.5);
   return per;
 }
 function incomingDamage() {   // total attack damage headed at the player this turn
   let t = 0;
   S.enemies.forEach(e => {
-    if (e.hp <= 0 || e.poison >= e.hp) return;       // poison finishes these before they act
+    if (e.hp <= 0 || (e.poison || 0) + (e.leech || 0) >= e.hp) return;   // these die before they act
     if (e.intent && e.intent.type === 'attack') t += hitValue(e) * (e.intent.hits || 1);
   });
   return t;
 }
+/* HP you will be down once the enemies have acted (negative = you end up healthier) */
+function comingLoss() {
+  const p = S.player;
+  const heal = S.enemies.reduce((t, e) => t + (e.hp > 0 ? Math.min(e.leech || 0, Math.max(0, e.hp - (e.poison || 0))) : 0), 0);
+  return p.hp - Math.max(0, Math.min(p.maxHp, p.hp + heal) - Math.max(0, incomingDamage() - p.block));
+}
 const STATUS_INFO = {
   poison: ['Poison', 'Loses this much HP at the start of its turn'],
+  leech: ['Leech', 'Loses this much HP at the start of its turn, and you heal the same'],
   vuln: ['Vulnerable', 'Takes 50% more attack damage'],
   weak: ['Weak', 'Attacks deal 25% less'],
   chill: ['Chill', 'Each hit deals this much less'],
@@ -926,14 +930,15 @@ function renderCombat() {
       <span class="${cardClass(inst.id)}">${cardFace(inst.id, inst.upg, i < 9 ? `<span class="card-key">${i + 1}</span>` : '')}</span></button>`;
   }).join('');
 
-  const loss = Math.min(p.hp, Math.max(0, incomingDamage() - p.block));
-  const coming = incomingDamage() === 0 ? '<span class="coming none">No attack coming</span>'
-    : loss === 0 ? '<span class="coming safe">Fully blocked</span>'
+  const net = comingLoss(), loss = Math.max(0, net);
+  const coming = net < 0 ? `<span class="coming safe">You will gain ${-net} HP</span>`
+    : incomingDamage() === 0 ? '<span class="coming none">No attack coming</span>'
+    : loss === 0 ? '<span class="coming safe">No HP lost</span>'
       : `<span class="coming hurt">You will lose ${loss} HP</span>`;
   const canPlay = S.hand.some(c => CARDS[c.id].cost <= p.energy);
 
   app().innerHTML = `
-    <div class="screen combat ${pending !== null ? 'aiming' : ''}">
+    <div class="screen combat ${pending !== null ? 'aiming' : ''}" style="--gloom:${Math.min(1, 0.55 + 0.12 * (RUN.depth - 1))}">
       ${runHeader()}
       ${pending !== null ? '<div class="target-hint">Choose a target: click an enemy or press its number. Esc cancels.</div>' : ''}
       <div class="stage">
@@ -986,7 +991,7 @@ function renderCamp() {
         <h2>Upgrade which card?</h2>
         <p class="hint center">Shown as they will be after upgrading.</p>
         <div class="deck-grid">${list}</div>
-        <div class="center"><button class="btn ghost" onclick="campBack()">← Back</button></div>
+        <div class="center"><button class="btn ghost" onclick="campBack()">Back</button></div>
       </div>`;
     return;
   }
@@ -999,7 +1004,7 @@ function renderCamp() {
         <h2>Remove which card?</h2>
         ${canRemove ? '<p class="hint center">Thinning your deck makes the good cards come up more often.</p>' : '<p class="result">You can’t go below 5 cards.</p>'}
         <div class="deck-grid">${list}</div>
-        <div class="center"><button class="btn ghost" onclick="campBack()">← Back</button></div>
+        <div class="center"><button class="btn ghost" onclick="campBack()">Back</button></div>
       </div>`;
     return;
   }
@@ -1007,38 +1012,41 @@ function renderCamp() {
   app().innerHTML = `
     <div class="screen center">
       ${runHeader()}
-      <h2>🔥 Campfire</h2>
+      <h2>Campfire</h2>
       <p class="tagline">A moment of warmth before you press on.</p>
       <div class="choices">
-        <button class="btn" onclick="campHeal()">💤 Rest — heal ${heal} HP</button>
-        <button class="btn" onclick="campUpgradeStart()">🔨 Upgrade a card</button>
-        <button class="btn" onclick="campRemoveStart()">🗑 Remove a card</button>
+        <button class="btn" onclick="campHeal()">${glyph('flame', 'fire')} Rest and heal ${heal} HP</button>
+        <button class="btn" onclick="campUpgradeStart()">${glyph('hammer', 'cream')} Upgrade a card</button>
+        <button class="btn" onclick="campRemoveStart()">${glyph('trash', 'cream')} Remove a card</button>
       </div>
+      <div class="scene">${figure('miner')}${figure('fire')}</div>
     </div>`;
 }
 
 function renderEvent() {
   const body = evtResult === null
     ? `<div class="choices">${EVT.choices.map((c, i) => `<button class="btn" onclick="eventChoice(${i})">${esc(c.label)}</button>`).join('')}</div>`
-    : `<p class="result">${esc(evtResult)}</p><button class="btn" onclick="continueEvent()">Continue ➜</button>`;
+    : `<p class="result">${esc(evtResult)}</p><button class="btn" onclick="continueEvent()">Continue</button>`;
   app().innerHTML = `
     <div class="screen center">
       ${runHeader()}
-      <h2>❓ ${esc(EVT.title)}</h2>
+      <h2>${esc(EVT.title)}</h2>
       <p class="tagline">${esc(EVT.text)}</p>
       ${body}
+      <div class="scene">${figure('miner')}</div>
     </div>`;
 }
 
 function renderVictory() {
   app().innerHTML = `
     <div class="screen center">
-      <h1 class="logo win">DEPTH ${RUN.depth} CLEARED</h1>
-      <p class="tagline">You banked 🪙 ${RUN.ore} Ore this run. Total: 🪙 ${Math.floor(META.ore)}.</p>
+      <h1 class="logo win">Depth ${RUN.depth} cleared</h1>
+      <p class="tagline">You banked ${ore(RUN.ore)} Ore this run, ${ore(META.ore)} in total.</p>
       <div class="choices">
-        <button class="btn big" onclick="descendAgain()">⬇️ Descend deeper (Depth ${RUN.depth + 1})</button>
-        <button class="btn ghost" onclick="gotoHub()">🏠 Back to the mine</button>
+        <button class="btn big" onclick="descendAgain()">Descend to depth ${RUN.depth + 1}</button>
+        <button class="btn ghost" onclick="gotoHub()">Back to the surface</button>
       </div>
+      <div class="scene">${figure('miner')}</div>
     </div>`;
 }
 function descendAgain() { newRun(RUN.depth + 1); }
@@ -1047,12 +1055,13 @@ function toTitle() { if (window.stopSurface) stopSurface(); SCREEN = 'title'; re
 function renderOver() {
   app().innerHTML = `
     <div class="screen center">
-      <h1 class="logo lose">YOU COLLAPSE</h1>
-      <p class="tagline">The mine hauls you up. You keep the 🪙 ${RUN.ore} Ore you banked (total 🪙 ${Math.floor(META.ore)}).</p>
+      <h1 class="logo lose">You collapse</h1>
+      <p class="tagline">The mine hauls you up. You keep the ${ore(RUN.ore)} Ore you dug up, ${ore(META.ore)} in total.</p>
       <div class="choices">
-        <button class="btn big" onclick="startRun()">⛏️ Try again</button>
-        <button class="btn ghost" onclick="gotoHub()">🏠 Back to the mine</button>
+        <button class="btn big" onclick="startRun()">Try again</button>
+        <button class="btn ghost" onclick="gotoHub()">Back to the surface</button>
       </div>
+      <div class="scene">${figure('miner')}</div>
     </div>`;
 }
 

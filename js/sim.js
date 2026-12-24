@@ -113,6 +113,7 @@ function simMany(n, opts) {
       META.miners = 0; META.shaft = 0; META.lantern = 0; META.satchel = 0; META.forgeBought = 0; META.relics = []; META.surface = [];
       if (opts.profile === 'mid') { META.lantern = 2; META.relics = ['ember_core']; META.deck.push({ id: 'heavy_pick', upg: false }, { id: 'iron_brace', upg: false }); }
       if (opts.profile === 'strong') { META.lantern = 4; META.relics = ['ember_core', 'whetstone', 'thick_hide']; ['heavy_pick', 'bash', 'iron_brace', 'sharpen', 'siphon'].forEach(id => META.deck.push({ id, upg: false })); }
+      if (opts.add) opts.add.forEach(id => META.deck.push({ id: id, upg: false }));   // try a build
       results.push(simRun(opts.maxDepth || 8));
     }
   } finally {

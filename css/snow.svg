@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6f8f"/><stop offset="1" stop-color="#8398b4"/></linearGradient>
+    <radialGradient id="w"><stop offset="0" stop-color="#ffc476" stop-opacity=".75"/><stop offset="1" stop-color="#ffb45e" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1000" height="560" fill="url(#g)"/>
+  <path fill="#4b5f7e" d="M0 0h1000v66c-60 18-120-10-190 6s-120 22-200 4-150 14-240 2S180 92 0 62z"/>
+  <path fill="#374a67" d="M0 0h1000v34l-26-20-22 26-28-28-24 30-30-30-26 24-30-26-24 30-34-32-22 26-34-24-26 30-28-30-30 26-26-26-30 30-24-28-34 28-26-30-28 28-30-26-24 30-32-30-26 26-32-24-24 28-30-28-26 28-34-26-24 26-30-26L0 40z"/>
+  <g fill="#a9bbd2" opacity=".5"><path d="M60 420c60-26 150-24 210 0-70 16-150 16-210 0zM640 470c80-28 190-24 260 2-90 18-180 16-260-2zM700 210c50-18 120-16 170 0-50 12-120 12-170 0zM330 330c40-14 100-12 140 0-44 10-100 10-140 0zM250 160c40-14 90-12 130 0-40 10-90 10-130 0z"/></g>
+  <g fill="#4d6282" opacity=".55"><path d="M500 250l12 4-4 8-12-4zM488 272l12 4-4 8-12-4zM500 294l12 4-4 8-12-4zM486 316l12 4-4 8-12-4zM498 340l12 4-4 8-12-4zM470 356l12 4-4 8-12-4zM440 350l12 4-4 8-12-4zM408 344l12 4-4 8-12-4zM376 336l12 4-4 8-12-4zM344 328l12 4-4 8-12-4zM312 320l12 4-4 8-12-4zM280 314l12 4-4 8-12-4z"/></g>
+  <ellipse cx="170" cy="300" rx="210" ry="130" fill="url(#w)"/><ellipse cx="500" cy="170" rx="180" ry="110" fill="url(#w)" opacity=".7"/>
+</svg>

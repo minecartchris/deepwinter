@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
   <defs>
-    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101a30"/><stop offset=".7" stop-color="#243a63"/></linearGradient>
-    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3f68"/><stop offset=".35" stop-color="#17233f"/><stop offset="1" stop-color="#0a101f"/></linearGradient>
-    <radialGradient id="lamp"><stop offset="0" stop-color="#ffb45e" stop-opacity=".42"/><stop offset=".5" stop-color="#ff9a46" stop-opacity=".13"/><stop offset="1" stop-color="#ff9a46" stop-opacity="0"/></radialGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15110d"/><stop offset=".7" stop-color="#332920"/></linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4c3c2c"/><stop offset=".35" stop-color="#261d15"/><stop offset="1" stop-color="#0f0a07"/></linearGradient>
+    <radialGradient id="lamp"><stop offset="0" stop-color="#ffb45e" stop-opacity=".6"/><stop offset=".5" stop-color="#ff9a46" stop-opacity=".2"/><stop offset="1" stop-color="#ff9a46" stop-opacity="0"/></radialGradient>
   </defs>
   <rect width="1600" height="900" fill="url(#far)"/>
-  <path fill="#1b2c4e" d="M0 610V300l110-40 90 60 130-90 140 70 120-50 150 80 130-70 150 60 140-80 130 70 120-60 110 50 80-30v350z"/>
-  <path fill="#15223f" d="M0 0h1600v250l-70-50-40 90-60-110-80 40-40-70-70 130-60-120-110 30-50-60-90 60-60-50-60 170-50-160-120 40-70-60-60 90-80-60-50 130-70-120-90 40-50 110-60-140-70 60z"/>
-  <path fill="#0c1429" d="M0 0h1600v120l-90-30-40 70-60-80-150 20-70-40-120 40-90-50-170 30-110-40-120 50-90-40-110 60-60-40-90 90-70-60-160 70z"/>
+  <path fill="#2b221a" d="M0 610V300l110-40 90 60 130-90 140 70 120-50 150 80 130-70 150 60 140-80 130 70 120-60 110 50 80-30v350z"/>
+  <path fill="#211913" d="M0 0h1600v250l-70-50-40 90-60-110-80 40-40-70-70 130-60-120-110 30-50-60-90 60-60-50-60 170-50-160-120 40-70-60-60 90-80-60-50 130-70-120-90 40-50 110-60-140-70 60z"/>
+  <path fill="#130e0a" d="M0 0h1600v120l-90-30-40 70-60-80-150 20-70-40-120 40-90-50-170 30-110-40-120 50-90-40-110 60-60-40-90 90-70-60-160 70z"/>
   <path fill="url(#floor)" d="M0 450c180-22 330 8 520-6s320-18 520-4 360-12 560 6v454H0z"/>
-  <path fill="#32496f" opacity=".5" d="M120 560l120-10 70 12-90 12zM700 610l160-10 60 14-130 12zM1080 545l150-12 90 14-120 12zM1330 680l120-8 60 12-100 10z"/>
-  <path fill="#0c1429" d="M0 440l60 40 30 130 60 60-60 80H0zM1600 420l-50 50-30 120-70 70 70 90h80z"/>
-  <path fill="#5f86c4" opacity=".75" d="M96 640l14-74 22 76zM128 650l20-50 14 52zM1450 640l18-86 24 90zM1486 652l20-56 14 58z"/>
+  <path fill="#5e4b37" opacity=".5" d="M120 560l120-10 70 12-90 12zM700 610l160-10 60 14-130 12zM1080 545l150-12 90 14-120 12zM1330 680l120-8 60 12-100 10z"/>
+  <path fill="#130e0a" d="M0 440l60 40 30 130 60 60-60 80H0zM1600 420l-50 50-30 120-70 70 70 90h80z"/>
+  <path fill="#7fa9d8" opacity=".75" d="M96 640l14-74 22 76zM128 650l20-50 14 52zM1450 640l18-86 24 90zM1486 652l20-56 14 58z"/>
   <ellipse cx="420" cy="500" rx="560" ry="380" fill="url(#lamp)"/>
 </svg>

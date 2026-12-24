@@ -77,7 +77,7 @@ body.in-combat #app { max-width: none; height: 100vh; padding: 0; }
 /* ---------- the stage: you on the left, them on the right ---------- */
 .stage {
   display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: end; gap: 2vw;
-  width: min(1240px, 100%); margin: 0 auto; padding: 0 3vw 1.5vh; min-height: 0;
+  width: min(1240px, 100%); margin: 0 auto; padding: 0 3vw 2.4vh; min-height: 0;
 }
 .foes { display: flex; justify-content: center; align-items: flex-end; gap: 1.5vw; min-width: 0; }
 .hero-side, .foe {

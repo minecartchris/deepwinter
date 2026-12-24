@@ -154,6 +154,23 @@ const CARDS = {
     play: i => fxEnergy(i.upg ? 2 : 1),
   },
 
+  // --- leech: hurts them and heals you, every turn ---
+  barbed_pick: {
+    name: 'Barbed Pick', cost: 1, type: 'attack', target: 'enemy', rarity: 'common',
+    desc: i => `Deal <b>5</b> and apply <b>${i.upg ? 3 : 2}</b> Leech.`,
+    play: (i, ti) => { fxDamage(ti, 5); fxLeech(ti, i.upg ? 3 : 2); },
+  },
+  leech_moss: {
+    name: 'Leech Moss', cost: 1, type: 'skill', target: 'enemy', rarity: 'uncommon',
+    desc: i => `Apply <b>${i.upg ? 4 : 3}</b> Leech.`,
+    play: (i, ti) => fxLeech(ti, i.upg ? 4 : 3),
+  },
+  hungry_roots: {
+    name: 'Hungry Roots', cost: 2, type: 'skill', target: 'all', rarity: 'rare',
+    desc: i => `Apply <b>${i.upg ? 4 : 3}</b> Leech to ALL enemies.`,
+    play: i => livingIdx().forEach(ti => fxLeech(ti, i.upg ? 4 : 3)),
+  },
+
   // --- rare power cards ---
   reap: {
     name: 'Reap', cost: 2, type: 'attack', target: 'enemy', rarity: 'rare',
@@ -189,6 +206,7 @@ const REWARD_POOL = [
   'venom_pick', 'toxic_cloud', 'detonate', 'expose', 'bash',
   'hamstring', 'sharpen', 'war_cry', 'mend', 'siphon', 'surge',
   'reap', 'bulwark', 'lifedrain', 'avalanche', 'rampage',
+  'barbed_pick', 'leech_moss', 'hungry_roots',
 ];
 
 /* ---------- ENEMIES ----------
@@ -246,7 +264,7 @@ const ENEMIES = {
     name: 'Yeti', emoji: '🧌', hp: 50, elite: true,
     ai: e => {
       const m = e._t % 3;
-      if (m === 1) return { type: 'buff', value: 3 };
+      if (m === 1) return { type: 'buff', value: 2 };
       if (m === 2) return { type: 'attack', value: 16 };
       return { type: 'attack', value: 8 };
     },
@@ -268,7 +286,7 @@ const ENEMIES = {
     ai: e => {
       const cycle = [
         { type: 'attack', value: 12 },
-        { type: 'debuff', stat: 'vuln', value: 2 },
+        { type: 'debuff', stat: 'vuln', value: 1 },
         { type: 'attack', value: 9, hits: 2 },
         { type: 'block', value: 16 },
       ];
@@ -281,7 +299,7 @@ const ENEMIES = {
       const cycle = [
         { type: 'attack', value: 5, hits: 3 },
         { type: 'debuff', stat: 'weak', value: 2 },
-        { type: 'buff', value: 3 },
+        { type: 'buff', value: 1 },
         { type: 'attack', value: 15 },
       ];
       return cycle[e._t % cycle.length];
@@ -323,20 +341,20 @@ const ENCOUNTERS = {
 */
 /* ---------- RELICS (permanent passives, bought in the Shaft) ---------- */
 const RELICS = {
-  miners_grit: { name: "Miner's Grit", emoji: '💪', desc: '+1 energy every combat.', cost: 240 },
-  ember_core: { name: 'Ember Core', emoji: '🔥', desc: 'Start each combat with 4 block.', cost: 180 },
-  rich_veins: { name: 'Rich Veins', emoji: '💰', desc: '+50% Ore from battles.', cost: 300 },
-  whetstone: { name: 'Whetstone', emoji: '🪓', desc: 'Start each combat with +1 Might.', cost: 260 },
-  cold_iron: { name: 'Cold Iron', emoji: '🧊', desc: 'Enemies start combat with 1 Vulnerable.', cost: 230 },
-  thick_hide: { name: 'Thick Hide', emoji: '🧥', desc: 'Gain 3 block at the start of each turn.', cost: 280 },
-  quick_draw: { name: 'Quick Hands', emoji: '🧤', desc: 'Draw 1 extra card each turn.', cost: 300 },
-  field_kit: { name: 'Field Kit', emoji: '🩹', desc: 'Heal 5 at the start of each combat.', cost: 200 },
-  lucky_coin: { name: 'Lucky Coin', emoji: '🍀', desc: '+25% Ore from battles.', cost: 220 },
-  ration: { name: 'Iron Ration', emoji: '🥩', desc: '+12 Max HP.', cost: 240 },
+  miners_grit: { name: "Miner's Grit", icon: 'bolt', desc: '+1 energy every combat.', cost: 240 },
+  ember_core: { name: 'Ember Core', icon: 'coal', desc: 'Start each combat with 4 block.', cost: 180 },
+  rich_veins: { name: 'Rich Veins', icon: 'ore', desc: '+50% Ore from battles.', cost: 300 },
+  whetstone: { name: 'Whetstone', icon: 'whet', desc: 'Start each combat with +1 Might.', cost: 260 },
+  cold_iron: { name: 'Cold Iron', icon: 'spike', desc: 'Enemies start combat with 1 Vulnerable.', cost: 230 },
+  thick_hide: { name: 'Thick Hide', icon: 'ironshield', desc: 'Gain 3 block at the start of each turn.', cost: 280 },
+  quick_draw: { name: 'Quick Hands', icon: 'cards', desc: 'Draw 1 extra card each turn.', cost: 300 },
+  field_kit: { name: 'Field Kit', icon: 'mend', desc: 'Heal 5 at the start of each combat.', cost: 200 },
+  lucky_coin: { name: 'Lucky Coin', icon: 'coin', desc: '+25% Ore from battles.', cost: 220 },
+  ration: { name: 'Iron Ration', icon: 'heart', desc: '+12 Max HP.', cost: 240 },
 };
 
 /* ---------- FORGE (cards you can permanently add to your starting deck) ---------- */
-const FORGE_POOL = ['lantern_oil', 'ice_spike', 'iron_brace', 'heavy_pick', 'cave_in', 'frostbite', 'shatter', 'venom_pick', 'bash', 'sharpen', 'war_cry', 'siphon'];
+const FORGE_POOL = ['lantern_oil', 'ice_spike', 'iron_brace', 'heavy_pick', 'cave_in', 'frostbite', 'shatter', 'venom_pick', 'bash', 'sharpen', 'war_cry', 'siphon', 'barbed_pick'];
 
 /* ---------- EVENTS ----------
    choices call effect helpers; each returns a short result line.

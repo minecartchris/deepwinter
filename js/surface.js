@@ -15,17 +15,19 @@
 
   /* placeable decorations — cosmetic, full refund on remove */
   const DECOR = {
-    lantern: { emoji: '🏮', label: 'Lantern', cost: 10, w: 30, h: 44, solid: false, bonus: { idle: 0.08 } },
-    torch:   { emoji: '🔥', label: 'Torch',   cost: 6,  w: 30, h: 42, solid: false, bonus: { idle: 0.06 } },
-    crate:   { emoji: '📦', label: 'Crate',   cost: 7,  w: 38, h: 38, solid: true,  bonus: { idle: 0.04 } },
-    tree:    { emoji: '🌲', label: 'Pine',    cost: 8,  w: 46, h: 46, solid: true,  bonus: { idle: 0.03 } },
-    igloo:   { emoji: '🛖', label: 'Igloo',   cost: 28, w: 62, h: 52, solid: true,  bonus: { hp: 4 } },
-    snowman: { emoji: '⛄', label: 'Snowman', cost: 12, w: 44, h: 46, solid: true,  bonus: { hp: 2 } },
-    rock:    { emoji: '🪨', label: 'Rock',    cost: 5,  w: 42, h: 38, solid: true },
-    flag:    { emoji: '🚩', label: 'Flag',    cost: 6,  w: 30, h: 42, solid: false },
-    bush:    { emoji: '🌿', label: 'Shrub',   cost: 4,  w: 36, h: 32, solid: false },
-    sign:    { emoji: '🪧', label: 'Sign',    cost: 6,  w: 34, h: 40, solid: false },
+    lantern: { label: 'Lantern', cost: 10, w: 30, h: 44, solid: false, bonus: { idle: 0.08 } },
+    torch:   { label: 'Torch',   cost: 6,  w: 30, h: 42, solid: false, bonus: { idle: 0.06 } },
+    crate:   { label: 'Crate',   cost: 7,  w: 38, h: 38, solid: true,  bonus: { idle: 0.04 } },
+    tree:    { label: 'Pine',    cost: 8,  w: 46, h: 46, solid: true,  bonus: { idle: 0.03 } },
+    igloo:   { label: 'Igloo',   cost: 28, w: 62, h: 52, solid: true,  bonus: { hp: 4 } },
+    snowman: { label: 'Snowman', cost: 12, w: 44, h: 46, solid: true,  bonus: { hp: 2 } },
+    rock:    { label: 'Rock',    cost: 5,  w: 42, h: 38, solid: true },
+    flag:    { label: 'Flag',    cost: 6,  w: 30, h: 42, solid: false },
+    bush:    { label: 'Shrub',   cost: 4,  w: 36, h: 32, solid: false },
+    sign:    { label: 'Sign',    cost: 6,  w: 34, h: 40, solid: false },
   };
+
+  window.DECOR = DECOR;        // the wiki generator reads this
 
   /* total bonus of a kind ('idle' as a fraction, 'hp' flat) from everything placed */
   window.surfaceBonus = function (kind) {
@@ -37,12 +39,12 @@
   };
   function bonusLabel(d) {
     if (!d.bonus) return '';
-    if (d.bonus.idle) return `<span class="pb idle">+${Math.round(d.bonus.idle * 100)}% ⚙️</span>`;
-    if (d.bonus.hp) return `<span class="pb hp">+${d.bonus.hp} ❤️</span>`;
+    if (d.bonus.idle) return `<span class="pb idle">+${Math.round(d.bonus.idle * 100)}% Ore</span>`;
+    if (d.bonus.hp) return `<span class="pb hp">+${d.bonus.hp} HP</span>`;
     return '';
   }
   function runMaxHp() { return 58 + 8 * META.lantern + window.surfaceBonus('hp'); }
-  function rateText() { return META.deepest > 0 ? (idleRate() * 60).toFixed(1) + ' Ore/min' : 'idle after 1st descent'; }
+  function rateText() { return META.deepest > 0 ? (idleRate() * 60).toFixed(1) + ' Ore a minute' : 'Descend to start earning'; }
   function refreshMeta() {
     const h = document.getElementById('surfHp'); if (h) h.textContent = runMaxHp();
     const r = document.getElementById('surfRate'); if (r) r.textContent = rateText();
@@ -82,36 +84,36 @@
   /* ---------- build the DOM shell ---------- */
   function buildShell() {
     const off = (typeof offlineGain !== 'undefined' && offlineGain > 0)
-      ? `<div class="offline surf-offline">💤 The mine dug up <b>🪙 ${offlineGain}</b> Ore while you were away.</div>` : '';
+      ? `<div class="offline surf-offline">The mine dug up <b>${ore(offlineGain)}</b> Ore while you were away.</div>` : '';
     const palette = Object.keys(DECOR).map(t => {
       const d = DECOR[t];
-      return `<button class="pal-item" data-decor="${t}"><span class="pe">${d.emoji}</span><span class="pl">${d.label}</span><span class="pc">🪙${d.cost}</span>${bonusLabel(d)}</button>`;
+      return `<button class="pal-item" data-decor="${t}"><span class="pe">${figure('d_' + t)}</span><span class="pl">${d.label}</span><span class="pc">${ore(d.cost)}</span>${bonusLabel(d)}</button>`;
     }).join('');
 
     document.getElementById('app').innerHTML = `
       <div class="surface-hud">
-        <div class="ore-big surf-ore">🪙 <span id="oreCount">${Math.floor(META.ore)}</span></div>
-        <div class="surf-meta">⛰️ Depth ${META.deepest} · ❤️ <span id="surfHp">${runMaxHp()}</span> HP · ⚙️ <span id="surfRate">${rateText()}</span></div>
-        <div class="surf-controls"><b>WASD</b>/arrows move · <b>E</b> enter · <b>B</b> build</div>
+        <div class="ore-big surf-ore">${glyph('ore', 'gold')} <span id="oreCount">${Math.floor(META.ore)}</span></div>
+        <div class="surf-meta"><span class="stat">${glyph('stairs', 'steel')} Depth ${META.deepest}</span><span class="stat">${glyph('heart', 'red')} <span id="surfHp">${runMaxHp()}</span> HP</span><span class="stat">${glyph('gear', 'cream')} <span id="surfRate">${rateText()}</span></span></div>
+        <div class="surf-controls"><kbd>WASD</kbd> move <kbd>E</kbd> enter <kbd>B</kbd> build</div>
       </div>
       ${off}
       <div class="surface-wrap" id="surfWrap">
         <div class="surface-world" id="surfWorld"></div>
         <div class="prompt" id="surfPrompt" hidden></div>
         <div class="build-bar" id="buildBar" hidden>
-          <div class="pal-head">Build mode — click the ground to place. <b>B</b> or Done to finish.</div>
+          <div class="pal-head">Pick something, then click the snow to place it.</div>
           <div class="pal-items">${palette}</div>
           <div class="pal-foot">
-            <button class="btn ghost pal-remove" id="palRemove">🗑 Remove</button>
+            <button class="btn ghost pal-remove" id="palRemove">Remove</button>
             <button class="btn ghost" id="palDone">Done</button>
           </div>
         </div>
       </div>
       <div class="center">
-        <button class="btn ghost" onclick="openWorkshop()">🔧 Workshop</button>
-        <button class="btn ghost" onclick="openDeck()">🂠 Deck</button>
-        <button class="btn ghost" onclick="openHelp()">❔ Help</button>
-        <button class="btn ghost" onclick="toTitle()">← Title</button>
+        <button class="btn ghost" onclick="openWorkshop()">Workshop</button>
+        <button class="btn ghost" onclick="openDeck()">Deck</button>
+        <button class="btn ghost" onclick="openHelp()">Help</button>
+        <button class="btn ghost" onclick="toTitle()">Title screen</button>
       </div>
     `;
 
@@ -133,8 +135,8 @@
 
   function layoutAnchors() {
     anchors = [
-      { kind: 'mine', emoji: '⛏️', label: 'Mine Shaft', sub: 'Descend (E)', x: W * 0.5, y: H * 0.26, w: 92, h: 84, solid: true },
-      { kind: 'shop', emoji: '🏚️', label: 'Workshop', sub: 'Upgrades (E)', x: W * 0.17, y: H * 0.5, w: 84, h: 78, solid: true },
+      { kind: 'mine', label: 'Mine Shaft', sub: 'Descend', x: W * 0.5, y: H * 0.26, w: 92, h: 84, solid: true },
+      { kind: 'shop', label: 'Workshop', sub: 'Upgrades', x: W * 0.17, y: H * 0.5, w: 84, h: 78, solid: true },
     ];
   }
 
@@ -143,13 +145,13 @@
     const parts = [];
     anchors.forEach(a => {
       parts.push(`<div class="building anchor anchor-${a.kind}" style="left:${a.x}px;top:${a.y}px">
-        <div class="bemoji" style="font-size:${a.w * 0.62}px">${a.emoji}</div>
+        <div class="bart" style="width:${a.w * 1.5}px">${figure(a.kind)}</div>
         <div class="blabel">${a.label}</div></div>`);
     });
     META.surface.forEach((p, i) => {
       const d = DECOR[p.t]; if (!d) return;
       parts.push(`<div class="building decor ${removeMode ? 'removable' : ''}" data-i="${i}" style="left:${p.x}px;top:${p.y}px">
-        <div class="bemoji" style="font-size:${d.w * 0.7}px">${d.emoji}</div></div>`);
+        <div class="bart" style="width:${d.w * 1.25}px">${figure('d_' + p.t)}</div></div>`);
     });
     parts.push(`<div class="splayer" id="splayer"><div class="pe-fig">${figure('miner')}</div><div class="pe-shadow"></div></div>`);
     world.innerHTML = parts.join('');
@@ -213,9 +215,9 @@
     curInteract = best;
     if (best && !buildMode) {
       promptEl.hidden = false;
-      promptEl.innerHTML = `${best.emoji} <b>${best.sub}</b>`;
+      promptEl.innerHTML = `<kbd>E</kbd> ${best.sub}`;
       promptEl.style.left = best.x + 'px';
-      promptEl.style.top = (best.y - best.h * 0.6) + 'px';
+      promptEl.style.top = (best.y - best.h * 0.75) + 'px';
     } else {
       promptEl.hidden = true;
     }

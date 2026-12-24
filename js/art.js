@@ -19,6 +19,9 @@ const GLYPH = {
   /* cards */
   pick: PICK,
   heavypick: `<path ${B} d="M28 14h8l2 46H26z"/><path ${A} d="M1 32C8 13 20 5 32 5s24 8 31 27C52 24 43 21 32 21S12 24 1 32z"/><path ${B} d="M24 7h16v14H24z"/>`,
+  barbpick: `${PICK}<path ${A} d="M8 40l9 4-8 6zM56 38l-9 4 8 6zM20 52l8 1-5 8z"/>`,
+  moss: `<path ${B} d="M4 60c0-14 12-20 28-20s28 6 28 20z"/><path ${LINE} d="M18 42V26M32 40V16M46 42V28"/><circle cx="18" cy="22" r="7" ${A}/><circle cx="32" cy="11" r="8" ${A}/><circle cx="46" cy="24" r="7" ${A}/>${DROP(12, 54, .5)}${DROP(33, 54, .5)}${DROP(52, 54, .5)}`,
+  roots: `<path ${LINE} stroke-width="6" d="M32 4v22M32 26C28 40 12 38 8 58M32 26c4 14 20 12 24 32M32 26c-2 14-10 22-8 34M32 26c2 14 10 22 8 34"/><path ${B} d="M20 4h24l-6 14H26z"/>`,
   venompick: `${PICK}${DROP(12, 46, 1)}${DROP(52, 42, .75)}`,
   shield: SHIELD,
   ironshield: `${SHIELD}<g ${LINE}><path d="M32 6v52M10 28h44"/></g>`,
@@ -62,6 +65,13 @@ const GLYPH = {
   shaft: `<path ${A} d="M4 60L32 6l28 54H46V44c0-18-28-18-28 0v16z"/>`,
   stairs: `<path ${A} d="M4 8h15v13h14v13h14v13h13v12H4z"/>`,
   up: `<path ${A} d="M32 5l23 25H41v29H23V30H9z"/>`,
+  ladder: `<path ${A} d="M14 3h7v58h-7zM43 3h7v58h-7z"/><path ${B} d="M21 12h22v6H21zM21 26h22v6H21zM21 40h22v6H21z"/>`,
+  satchel: `<path ${LINE} d="M20 20c0-18 24-18 24 0"/><path ${A} d="M8 20h48v40H8z"/><path ${B} d="M8 20h48v16L32 44 8 36z"/><path ${A} d="M27 36h10v14H27z"/>`,
+  gear: `<path ${A} d="M27 3h10l2 8 6 3 8-4 6 8-6 6 1 7 7 4-3 9-8-1-5 5 1 8-9 3-5-7h-6l-5 7-9-3 1-8-5-5-8 1-3-9 7-4 1-7-6-6 6-8 8 4 6-3z"/><circle cx="32" cy="32" r="10" fill="#21160c"/>`,
+  coin: `<circle cx="32" cy="32" r="27" ${A}/><circle cx="32" cy="32" r="20" ${B}/><path ${A} d="M32 17l5 10 11 1-8 8 2 11-10-5-10 5 2-11-8-8 11-1z"/>`,
+  trash: `<path ${A} d="M12 20h40l-4 40H16z"/><path ${B} d="M8 10h16V4h16v6h16v7H8zM23 27h5l1 26h-5zM36 27h5l-1 26h-5z"/>`,
+  sound: `<path ${A} d="M4 23h13L33 8v48L17 41H4z"/><path ${LINE} d="M42 22c6 5 6 15 0 20M49 13c12 9 12 29 0 38"/>`,
+  mute: `<path ${A} d="M4 23h13L33 8v48L17 41H4z"/><path ${LINE} d="M42 23l17 18M59 23L42 41"/>`,
   down: `<path ${A} d="M32 59L9 34h14V5h18v29h14z"/>`,
 };
 function glyph(name, cls) {
@@ -75,6 +85,7 @@ const CARD_ART = {
   second_wind: 'shieldwind', warm_coal: 'coal', frostbite: 'frosthand', shatter: 'shatter', overcharge: 'bolts',
   kindling: 'flame', venom_pick: 'venompick', toxic_cloud: 'cloud', detonate: 'blast', expose: 'target',
   bash: 'hammer', hamstring: 'slash', sharpen: 'whet', war_cry: 'horn', mend: 'mend', siphon: 'siphon',
+  barbed_pick: 'barbpick', leech_moss: 'moss', hungry_roots: 'roots',
   surge: 'bolt', reap: 'scythe', bulwark: 'wall', lifedrain: 'drain', avalanche: 'mountain', rampage: 'claw',
 };
 
@@ -170,6 +181,28 @@ const FIG = {
     <path fill="#7da2da" d="M132 46c0 24-22 32-44 30L46 64l-8-12 30-20c26-14 64-14 64 14z"/><path fill="${MID}" d="M46 64l42 12c22 2 44-6 44-30-14 16-50 20-94 6z"/>
     <circle cx="90" cy="40" r="7" fill="${GLOW}"/><path fill="${INK}" d="M89 34h3v13h-3z"/><path fill="#eaf6ff" d="M48 64h9l-3 16zM64 69h9l-3 16z"/>`,
 };
+
+/* ---------- things on the surface (same 160×160 box) ---------- */
+Object.assign(FIG, {
+  mine: `<path fill="#6d7f9b" d="M0 150L22 70 60 30l44-14 36 40 20 94z"/><path fill="#e6eefa" d="M22 70l38-40 44-14 36 40-18 4-16-14-14 14-18-12-14 18-16-6z"/>
+    <path fill="#0d0906" d="M42 150V84h76v66z"/><path fill="#4a2a10" d="M50 150v-52h60v52z"/><path fill="#0d0906" d="M62 150v-36h36v36z"/>
+    <path fill="#8a5a33" d="M34 76h14v74H34zM112 76h14v74h-14z"/><path fill="#a87242" d="M26 66h108v16H26z"/><path fill="#c9d6ea" d="M58 124h4v26h-4zM98 124h4v26h-4z"/><path fill="#6e4726" d="M52 132h56v5H52zM50 144h60v5H50z"/>
+    <circle cx="80" cy="92" r="7" fill="#ffd569"/><path fill="#c9d6ea" d="M78 80h4v7h-4z"/>`,
+  shop: `<path fill="#5a3a20" d="M112 20h16v40h-16z"/><path fill="#e6eefa" d="M109 14h22v9h-22z"/><path fill="#7c5027" d="M20 74h120v76H20z"/><path fill="#5f3c1c" d="M20 90h120v4H20zM20 108h120v4H20zM20 126h120v4H20zM20 144h120v6H20z"/>
+    <path fill="#4a2c14" d="M4 80L80 22l76 58z"/><path fill="#e6eefa" d="M4 80L80 22l76 58-14 2-12-12-14 8-16-14-20 10-18-10-16 14-14-8-14 12z"/>
+    <path fill="#3a2210" d="M90 98h28v52H90z"/><circle cx="112" cy="126" r="3" fill="#ffd569"/><path fill="#ffd569" d="M36 96h38v28H36z"/><path fill="#3a2210" d="M53 96h4v28h-4zM36 108h38v4H36z"/>`,
+  fire: `<path fill="#5a3a20" d="M20 136l112-22 4 14-112 22zM28 114l112 22-4 14-112-22z"/><path fill="#ff8a2b" d="M82 18c6 32 40 42 36 76-3 22-20 32-38 32s-34-10-38-32c-3-22 14-30 20-50 10 8 12 14 12 22 8-14 10-30 8-48z"/><path fill="#ffd569" d="M80 66c6 18 20 22 18 38-1 12-9 18-18 18s-17-6-18-18c-1-14 12-20 18-38z"/>`,
+  d_lantern: `<path fill="#4a3018" d="M74 50h10v100H74z"/><path fill="none" stroke="#4a3018" stroke-width="8" d="M79 54c0-22 34-22 34 0"/><path fill="#33261a" d="M98 56h30v8H98zM98 104h30v8H98z"/><path fill="#ffd569" d="M101 64h24v40h-24z"/><path fill="#fff3c4" d="M108 72h10v24h-10z"/>`,
+  d_torch: `<path fill="#6e4726" d="M70 74h20l-6 76h-8z"/><path fill="#33261a" d="M64 70h32v14H64z"/><path fill="#ff8a2b" d="M80 6c4 22 26 28 22 50-2 14-12 18-22 18s-20-4-22-18c-2-14 10-20 12-32 6 4 8 8 8 14 4-10 4-20 2-32z"/><path fill="#ffd569" d="M80 38c4 12 12 14 10 24-1 7-5 10-10 10s-9-3-10-10c-1-9 7-12 10-24z"/>`,
+  d_crate: `<path fill="#a87242" d="M26 46h108v104H26z"/><path fill="#6e4726" d="M26 46h108v14H26zM26 136h108v14H26zM26 46h14v104H26zM120 46h14v104h-14zM40 126l70-66h10v10l-70 66H40z"/><path fill="#e6eefa" d="M22 40h116v10l-16 4-20-4-24 5-26-5-20 5-10-5z"/>`,
+  d_tree: `<path fill="#5a3a20" d="M70 124h20v26H70z"/><path fill="#1f4a3c" d="M80 72l50 58H30zM80 40l42 52H38zM80 6l34 48H46z"/><path fill="#173a30" d="M80 72l50 58H80zM80 40l42 52H80zM80 6l34 48H80z"/><path fill="#e6eefa" d="M80 6l18 26-10-4-8 8-8-8-10 4zM62 62l-24 30 14-3 8 5 8-10zM98 62l24 30-14-3-8 5-8-10zM56 98l-26 32 16-3 8 5 8-10zM104 98l26 32-16-3-8 5-8-10z"/>`,
+  d_igloo: `<path fill="#dfe9f7" d="M8 150c0-60 32-94 72-94s72 34 72 94z"/><path fill="none" stroke="#9db3cf" stroke-width="4" d="M16 118h128M32 86h96M60 60v26M100 60v26M46 86v32M112 86v32M80 86v20M28 118v32M132 118v32"/><path fill="#b9cce4" d="M48 150v-18c0-34 64-34 64 0v18z"/><path fill="#1a130d" d="M58 150v-16c0-22 44-22 44 0v16z"/>`,
+  d_snowman: `<circle cx="80" cy="118" r="34" fill="#dfe9f7"/><circle cx="80" cy="66" r="24" fill="#eef4fc"/><path fill="#b9cce4" d="M80 84c26 0 34 20 34 34s-12 34-34 34c18-8 24-20 24-34s-6-28-24-34z"/><path fill="#c0392b" d="M56 80h48v10H56zM90 88h10v26H90z"/><path fill="#33261a" d="M52 40h56v8H52zM62 12h36v30H62z"/><circle cx="72" cy="62" r="3"/><circle cx="88" cy="62" r="3"/><path fill="#ff9a46" d="M80 68l24 6-24 4z"/><circle cx="80" cy="112" r="3"/><circle cx="80" cy="126" r="3"/>`,
+  d_rock: `<path fill="#6d7f9b" d="M18 150l10-50 38-32 48 8 30 38-4 36z"/><path fill="#526482" d="M114 76l30 38-4 36H92l6-40z"/><path fill="#e6eefa" d="M28 100l38-32 48 8 14 18-24-6-18 10-20-12-18 16z"/>`,
+  d_flag: `<path fill="#6e4726" d="M46 14h9v136h-9z"/><path fill="#c0392b" d="M55 20c26-12 40 14 70 2v46c-30 12-44-14-70-2z"/><path fill="#8f2a20" d="M92 26c10 2 20 2 33-4v46c-13 6-23 6-33 4z"/>`,
+  d_bush: `<path fill="#2c5a3e" d="M14 150c-8-26 10-44 26-40 4-28 46-34 58-8 26-8 46 16 42 48z"/><path fill="#e6eefa" d="M40 110c4-28 46-34 58-8 20-6 36 6 41 24-14-10-28-12-40-4-14-14-32-12-44 0-10-8-24-6-34 6 2-10 10-18 19-18z"/><g fill="#c0392b"><circle cx="50" cy="134" r="6"/><circle cx="82" cy="126" r="6"/><circle cx="112" cy="138" r="6"/></g>`,
+  d_sign: `<path fill="#6e4726" d="M74 60h12v90H74z"/><path fill="#a87242" d="M20 36h104l20 22-20 22H20z"/><path fill="#6e4726" d="M34 48h64v5H34zM34 62h48v5H34z"/><path fill="#e6eefa" d="M18 30h108l4 8-24 3-22-3-26 4-24-4-16 3z"/>`,
+});
 function figure(key) {
   return `<svg class="figure" viewBox="0 -8 160 166" aria-hidden="true">${FIG[key] || FIG.frost_sprite}</svg>`;
 }

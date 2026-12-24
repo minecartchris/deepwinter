@@ -1,22 +1,21 @@
 /* ============================================================
-   DEEPWINTER — one small warm light in a cold dark mine.
-   Cold base (snow / ice / stone), warm accents (lantern / ore).
-   Attacks run warm, skills run cold, Ore & energy are gold.
+   DEEPWINTER — layout and base colours. Wood, paper and brass live in
+   lantern.css; cards and the fight live in combat.css.
    ============================================================ */
 :root {
-  --deep:   #080c16;   /* deepest cave dark          */
-  --cave:   #11182a;   /* panel background           */
-  --ledge:  #1b2743;   /* raised panel               */
-  --ledge2: #223257;   /* highlight panel            */
-  --line:   #2c3c63;   /* borders                    */
-  --line2:  #3a5188;   /* lit borders                */
+  --deep:   #0f0a07;   /* deepest cave dark          */
+  --cave:   #21170e;   /* panel background           */
+  --ledge:  #3a2817;   /* raised panel               */
+  --ledge2: #4d3520;   /* highlight panel            */
+  --line:   #6e4a22;   /* borders                    */
+  --line2:  #a87a3a;   /* lit borders                */
 
-  --ink:    #e7eefc;   /* primary text               */
-  --dim:    #93a4c9;   /* muted text                 */
-  --faint:  #63739c;   /* faintest labels            */
+  --ink:    #f6e8c8;   /* primary text               */
+  --dim:    #cdb68a;   /* muted text                 */
+  --faint:  #a88f66;   /* faintest labels            */
 
   --ice:    #86d0ff;   /* cold accent (skills/chill) */
-  --frost:  #d6ecff;   /* bright cold highlight      */
+  --frost:  #fbf0d6;   /* bright cold highlight      */
   --ember:  #ff9a46;   /* warm accent (attacks)      */
   --ore:    #ffce5e;   /* gold (ore / energy)        */
   --blood:  #ff5668;   /* damage / enemy hp          */

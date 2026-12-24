@@ -88,7 +88,7 @@
   };
 
   /* ---------- mute toggle (a persistent button) ---------- */
-  function setLabel() { const b = document.getElementById('muteBtn'); if (b) b.textContent = muted ? '🔇' : '🔊'; }
+  function setLabel() { const b = document.getElementById('muteBtn'); if (b) b.innerHTML = glyph(muted ? 'mute' : 'sound'); }
   window.toggleMute = function () {
     muted = !muted;
     try { localStorage.setItem('deepwinter_muted', muted ? '1' : '0'); } catch (e) {}
