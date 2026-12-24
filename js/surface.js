@@ -113,6 +113,7 @@
         <button class="btn ghost" onclick="openWorkshop()">Workshop</button>
         <button class="btn ghost" onclick="openDeck()">Deck</button>
         <button class="btn ghost" onclick="openHelp()">Help</button>
+        <a class="btn ghost" href="https://github.com/minecartchris/deepwinter/wiki" target="_blank" rel="noopener">Wiki</a>
         <button class="btn ghost" onclick="toTitle()">Title screen</button>
       </div>
     `;

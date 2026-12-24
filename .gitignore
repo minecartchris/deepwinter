@@ -1,6 +1,9 @@
 # Claude Code / editor tooling (not part of the game)
 .claude/
 
+# generated copy for GitHub's Wiki tab
+build/
+
 # OS cruft
 .DS_Store
 Thumbs.db

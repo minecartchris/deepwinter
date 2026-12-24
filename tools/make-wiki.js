@@ -1,6 +1,8 @@
 /* Writes the game wiki (docs/wiki) from the game's own data, so the
    numbers always match. After changing cards, enemies or upgrades run:
-       node tools/make-wiki.js                                          */
+       node tools/make-wiki.js
+   It also writes build/github-wiki, the same pages laid out for
+   GitHub's Wiki tab. To publish that:  sh tools/publish-wiki.sh     */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..'), out = path.join(root, 'docs', 'wiki'), img = path.join(out, 'img');
 const noop = () => {};
@@ -217,4 +219,17 @@ Everything can also be done with the mouse, except walking.
 
 ---
 These pages are made from the game's own data by \`tools/make-wiki.js\`, so don't edit them by hand.`);
+
+/* ---------- the same pages for GitHub's Wiki tab ----------
+   There the start page is Home, links have no .md, the menu is a sidebar,
+   and pictures need full addresses (they come from docs/wiki on main). */
+const tab = path.join(root, 'build', 'github-wiki'), RAW = 'https://raw.githubusercontent.com/minecartchris/deepwinter/main/docs/wiki/img/';
+fs.mkdirSync(tab, { recursive: true });
+const forTab = s => s.replace(/src="img\//g, 'src="' + RAW).replace(/\]\(README\.md\)/g, '](Home)').replace(/\]\(([\w-]+)\.md\)/g, ']($1)');
+for (const f of fs.readdirSync(out).filter(f => f.endsWith('.md'))) {
+  const text = fs.readFileSync(path.join(out, f), 'utf8').replace(/^# .*\n\n/, '').replace(nav, '');   // the tab shows its own title and menu
+  fs.writeFileSync(path.join(tab, f === 'README.md' ? 'Home.md' : f), forTab(text));
+}
+fs.writeFileSync(path.join(tab, '_Sidebar.md'), '### Deepwinter' + NL + NL + forTab(nav).trim().split(' | ').map(l => '- ' + l).join(NL) + NL + NL + '[Play the game](https://minecartchris.github.io/deepwinter/)' + NL);
+
 console.log('wrote', fs.readdirSync(out).length - 1, 'pages and', fs.readdirSync(img).length, 'pictures');

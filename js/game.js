@@ -794,6 +794,7 @@ function renderTitle() {
       <div class="choices">
         <button class="btn ghost" onclick="openHelp()">How to play</button>
         <button class="btn ghost" onclick="openDeck()">Your deck</button>
+        <a class="btn ghost" href="https://github.com/minecartchris/deepwinter/wiki" target="_blank" rel="noopener">Wiki</a>
       </div>
       <p class="hint">Turn-based card combat. Spend energy, attack, block, survive the boss.</p>
     </div>`;
@@ -930,6 +931,7 @@ function openHelp() {
     <p class="help-p">Move with <b>WASD / arrows</b>. Walk into the Mine Shaft (<b>E</b>) to descend, the Workshop (<b>E</b>) to buy upgrades, and press <b>B</b> to build. Some structures boost your idle Ore or Max HP.</p>
     <h3 class="gloss-h">Statuses</h3>
     <div class="gloss-list">${gloss}</div>
+    <p class="help-p">Every card, enemy and effect is on the <a class="link" href="https://github.com/minecartchris/deepwinter/wiki" target="_blank" rel="noopener">wiki</a>.</p>
     <h3 class="gloss-h">Your record</h3>
     <div class="record">
       ${statLine([['crown', 'gold', META.stats.runsWon + ' bosses beaten'], ['skull', 'cream', META.stats.foesSlain + ' enemies beaten'], ['cards', 'cream', META.stats.cardsPlayed + ' cards played'], ['stairs', 'steel', 'Deepest: ' + META.deepest], ['heart', 'red', META.stats.runsLost + ' runs lost']])}

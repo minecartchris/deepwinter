@@ -188,3 +188,6 @@ button.mnode.live:hover { border-color: #ffc558; box-shadow: 0 8px 16px rgba(0,0
 
 @media (max-width: 1080px) { .stall { grid-template-columns: 1fr; justify-items: center; } .keeper { display: none; } .stall .shop { width: min(420px, 100%); } }
 @media (max-width: 860px) { .pname { display: none; } .potion { padding: 2px 6px; } .wares { gap: 10px; } .stall { --cw: 104px; } .prize { width: 100%; min-height: 0; } .rage { font-size: 21px; } }
+
+a.btn { display: inline-block; text-decoration: none; }
+.link { color: #ffdf8a; }

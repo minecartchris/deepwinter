@@ -4,7 +4,7 @@ A single-player **idle roguelike deckbuilder**. You're snowed in, and there's an
 
 Built with plain HTML, CSS, and JavaScript. **No install, no build step, no graphics card, works offline.**
 
-**[Read the wiki](docs/wiki/README.md)** for every card, enemy, effect, level and upgrade.
+**[Read the wiki](https://github.com/minecartchris/deepwinter/wiki)** for every card, enemy, effect, level and upgrade.
 
 ---
 
