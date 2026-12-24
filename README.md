@@ -40,8 +40,8 @@ Your **deck is permanent** — cards you take as rewards or forge stay with you 
 
 **In a run** (the card battles):
 - Each turn you get **⚡3 energy** and a hand of cards. Play with the mouse or press **1–9**; **E** (or Space) ends your turn.
-- **Attack** cards (red top) deal damage; **skill** cards (blue top) give block, draw, heal, buffs, etc.
-- Enemies show their **intent** above them, and an **incoming-damage** readout tells you how much to block.
+- **Attack** cards (orange) deal damage; **skill** cards (blue) give block, draw, heal, buffs, etc.
+- Enemies show their **intent** above them, and the readout over your miner says exactly how much HP you will lose if you end the turn now.
 - **Status effects:** Might (+your attack damage), Weak (−25% attacks), Vulnerable (+50% damage taken), Poison (ticks each turn, ignores block), Chill (weakens the next attack), Regen (heal each turn). The **How to play** screen has the full glossary.
 - Clear the battle, pick a reward card, choose your path down the branching map, and beat the **boss** at the bottom (bosses rotate as you go deeper).
 - Die and you're hauled back up — but you keep every Ore you banked, and your deck. Then go deeper.
@@ -60,7 +60,7 @@ Your **deck is permanent** — cards you take as rewards or forge stay with you 
 - ✅ **A persistent deck:** cards carry over between runs and grow up to an upgradeable cap; curate it by upgrading or removing cards at campfires.
 - ✅ **The walkable Surface:** roam a snowy clearing with WASD/arrows; the Mine Shaft starts a run, the Workshop sells upgrades, and build mode lets you place and save decorations — some of which give idle-rate or Max-HP **bonuses**.
 - ✅ **Sound:** fully synthesized SFX (card plays, hits, blocks, buys, win/lose) plus a gentle wind ambience, with a mute toggle. No audio files, works offline.
-- ✅ **Look & feel:** a vertical descent map, an SVG title scene, idle enemy animation, hit particles, floating damage, and rarity-weighted rewards. Visuals are CSS + SVG + emoji (no bitmap assets).
+- ✅ **Look & feel:** a full-screen fight with a fanned hand, drawn SVG characters and card pictures (`js/art.js`), a vertical descent map, an SVG title scene, hit particles, floating damage, and rarity-weighted rewards. Visuals are CSS + SVG + emoji (no bitmap assets).
 - ✅ **Balance-tested:** a dev-only simulator (`js/sim.js`) auto-plays hundreds of runs to tune difficulty — fresh runs clear depth 1 reliably, then the wall moves deeper as you upgrade.
 - 🚧 Not built yet: a hand-drawn bitmap art pass if ever wanted, and more depth/content beyond depth ~5.
 

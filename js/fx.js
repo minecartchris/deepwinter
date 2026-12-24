@@ -54,7 +54,7 @@
   else initSnow();
 
   /* ---------- floating combat numbers ---------- */
-  window.spawnFloatAt = function (el, text, cls) {
+  window.spawnFloatAt = function (el, text, cls, row) {
     const fx = document.getElementById('fx');
     if (!fx || !el) return;
     const r = el.getBoundingClientRect();
@@ -62,7 +62,7 @@
     d.className = 'float ' + (cls || 'dmg');
     d.textContent = text;
     d.style.left = (r.left + r.width / 2 + (Math.random() * 24 - 12)) + 'px';
-    d.style.top = (r.top + r.height * 0.35) + 'px';
+    d.style.top = (r.top + r.height * 0.42 + (row || 0) * 34) + 'px';
     fx.appendChild(d);
     setTimeout(() => d.remove(), 1000);
   };

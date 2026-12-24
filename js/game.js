@@ -22,10 +22,12 @@ function pushFx(f) { pendingFx.push(f); }
 const FX_COLOR = { dmg: '#ffd7c8', big: '#ff8a7a', poison: '#9fe08a', chill: '#bfe8ff', heal: '#8ff0b5', vuln: '#ffb579', weak: '#c3a9ff' };
 function flushFx() {
   if (!window.spawnFloatAt) { pendingFx = []; return; }
+  const stacked = {};                  // several numbers on one target sit above each other
   pendingFx.forEach(f => {
+    const who = f.player ? 'p' : f.ei; stacked[who] = (stacked[who] || 0) + 1;
     const el = f.player ? document.getElementById('playerCard') : document.querySelector('[data-ei="' + f.ei + '"]');
     if (!el) return;
-    spawnFloatAt(el, f.text, f.cls);
+    spawnFloatAt(el, f.text, f.cls, stacked[who] - 1);
     if (!f.player && window.spawnParticlesAt && (f.cls === 'dmg' || f.cls === 'big' || f.cls === 'poison')) {
       spawnParticlesAt(el, FX_COLOR[f.cls] || '#fff', f.cls === 'big' ? 10 : 6);
     }
@@ -96,7 +98,7 @@ function fxDamage(ti, n) {
   e.hp = Math.max(0, e.hp - dmg);
   if (e.hp === 0 && !e._dead) { e._dead = true; e._justDied = true; META.stats.foesSlain++; }
   if (dmg > 0) { pushFx({ ei: ti, text: '-' + dmg, cls: dmg >= 14 ? 'big' : 'dmg' }); e._flash = true; if (window.sfx) sfx.hit(); }
-  else if (n > 0) { pushFx({ ei: ti, text: '🛡', cls: 'chill' }); if (window.sfx) sfx.block(); }
+  else if (n > 0) { pushFx({ ei: ti, text: 'Blocked', cls: 'chill' }); if (window.sfx) sfx.block(); }
 }
 function fxDamageAll(n, chill) {
   livingIdx().forEach(i => { fxDamage(i, n); if (chill) fxChill(i, chill); });
@@ -111,22 +113,22 @@ function fxPierce(ti, n) {
 function fxBlock(n) { S.player.block += n; if (window.sfx) sfx.block(); }
 function fxChill(ti, n) {
   const e = S.enemies[ti];
-  if (e && e.hp > 0) { e.chill += n; pushFx({ ei: ti, text: '❄ +' + n, cls: 'chill' }); }
+  if (e && e.hp > 0) { e.chill += n; pushFx({ ei: ti, text: 'Chill +' + n, cls: 'chill' }); }
 }
 function fxPoison(ti, n) {
   const e = S.enemies[ti];
-  if (e && e.hp > 0) { e.poison = (e.poison || 0) + n; pushFx({ ei: ti, text: '☠ +' + n, cls: 'poison' }); }
+  if (e && e.hp > 0) { e.poison = (e.poison || 0) + n; pushFx({ ei: ti, text: 'Poison +' + n, cls: 'poison' }); }
 }
 function fxVuln(ti, n) {
   const e = S.enemies[ti];
-  if (e && e.hp > 0) { e.vuln = (e.vuln || 0) + n; pushFx({ ei: ti, text: '🎯 +' + n, cls: 'vuln' }); }
+  if (e && e.hp > 0) { e.vuln = (e.vuln || 0) + n; pushFx({ ei: ti, text: 'Vulnerable +' + n, cls: 'vuln' }); }
 }
 function fxWeaken(ti, n) {
   const e = S.enemies[ti];
-  if (e && e.hp > 0) { e.weak = (e.weak || 0) + n; pushFx({ ei: ti, text: '💧 +' + n, cls: 'weak' }); }
+  if (e && e.hp > 0) { e.weak = (e.weak || 0) + n; pushFx({ ei: ti, text: 'Weak +' + n, cls: 'weak' }); }
 }
-function fxMight(n) { S.player.might = (S.player.might || 0) + n; pushFx({ player: true, text: '💪 +' + n, cls: 'heal' }); }
-function fxRegen(n) { S.player.regen = (S.player.regen || 0) + n; pushFx({ player: true, text: '✚ +' + n, cls: 'heal' }); }
+function fxMight(n) { S.player.might = (S.player.might || 0) + n; pushFx({ player: true, text: 'Might +' + n, cls: 'heal' }); }
+function fxRegen(n) { S.player.regen = (S.player.regen || 0) + n; pushFx({ player: true, text: 'Regen +' + n, cls: 'heal' }); }
 function fxDraw(n) { drawCards(n); }
 function fxHeal(n) {
   const before = S.player.hp;
@@ -304,7 +306,7 @@ function gotoHub() {
 /* ============================================================
    MAP GENERATION
    ============================================================ */
-const NODE_ICON = { battle: '⚔️', elite: '💀', camp: '🔥', treasure: '💎', event: '❓', boss: '🪨' };
+const NODE_ICON = { battle: 'sword', elite: 'skull', camp: 'flame', treasure: 'gem', event: 'unknown', boss: 'crown' };
 const NODE_NAME = { battle: 'Vein', elite: 'Deep Vein', camp: 'Campfire', treasure: 'Pocket', event: 'Unknown', boss: 'Boss' };
 
 function generateMap() {
@@ -422,14 +424,6 @@ function startCombat(node) {
 function effAtk(e) {   // an enemy's attack value after Weak
   return e.weak > 0 ? Math.floor(e.intent.value * 0.75) : e.intent.value;
 }
-function labelFor(e) {
-  const it = e.intent;
-  if (it.type === 'attack') return '🗡 ' + effAtk(e) + (it.hits > 1 ? '×' + it.hits : '');
-  if (it.type === 'block') return '🛡 ' + it.value;
-  if (it.type === 'debuff') return (it.stat === 'vuln' ? '🎯' : '💧') + ' ' + it.value;
-  if (it.type === 'buff') return '💪 ' + it.value;
-  return '…';
-}
 function newRound() {
   S.enemies.forEach(e => {
     if (e.hp <= 0) { e.intent = null; return; }
@@ -437,13 +431,13 @@ function newRound() {
     const raw = ENEMIES[e.key].ai(e);
     const val = Math.round((raw.value || 0) * S.depthMult);
     e.intent = { type: raw.type, value: val, hits: raw.hits || 1, stat: raw.stat };
-    e.intent.label = labelFor(e);
     if (raw.type === 'block') e.block += val;
   });
 }
 function startPlayerTurn() {
   S.turnNo++;
   if (S.player.regen > 0) { fxHeal(S.player.regen); S.player.regen--; }
+  S._deal = true;                     // the hand animates in once
   S.player.block = 0;
   if (hasRelic('thick_hide')) S.player.block += 3;             // relic: block each turn
   S.player.energy = S.player.maxEnergy;
@@ -518,8 +512,8 @@ function enemyTurn() {
       const per = Math.max(0, effAtk(e) - e.chill);
       for (let h = 0; h < (e.intent.hits || 1); h++) damagePlayer(per);
     } else if (e.intent.type === 'debuff') {
-      if (e.intent.stat === 'vuln') { S.player.vuln += e.intent.value; pushFx({ player: true, text: '🎯 +' + e.intent.value, cls: 'vuln' }); }
-      else { S.player.weak += e.intent.value; pushFx({ player: true, text: '💧 +' + e.intent.value, cls: 'weak' }); }
+      if (e.intent.stat === 'vuln') { S.player.vuln += e.intent.value; pushFx({ player: true, text: 'Vulnerable +' + e.intent.value, cls: 'vuln' }); }
+      else { S.player.weak += e.intent.value; pushFx({ player: true, text: 'Weak +' + e.intent.value, cls: 'weak' }); }
       S._phurt = true;
     } else if (e.intent.type === 'buff') {
       e.might = (e.might || 0) + e.intent.value;   // enemy strengthens (adds to its attacks)
@@ -541,7 +535,7 @@ function fxPierceEnemy(e) {
   if (e.hp === 0 && !e._dead) { e._dead = true; e._justDied = true; META.stats.foesSlain++; }
   e.poison--;
   const ti = S.enemies.indexOf(e);
-  pushFx({ ei: ti, text: '☠ ' + dmg, cls: 'poison' }); e._flash = true;
+  pushFx({ ei: ti, text: '-' + dmg, cls: 'poison' }); e._flash = true;
 }
 function damagePlayer(n) {
   let dmg = n;
@@ -626,6 +620,7 @@ function continueEvent() { advanceFloor(); }
    RENDERING
    ============================================================ */
 function render() {
+  document.body.classList.toggle('in-combat', SCREEN === 'combat');
   if (SCREEN === 'title') return renderTitle();
   if (SCREEN === 'hub') return startSurface();
   if (SCREEN === 'map') return renderMap();
@@ -724,15 +719,7 @@ function renderShopModal() {
   }).join('');
 
   // forge picker sub-view
-  const forgeCards = FORGE_POOL.map(id => {
-    const def = CARDS[id];
-    return `<div class="card ${def.type}" onclick="buyForge('${id}')">
-        <div class="card-cost">${def.cost}</div>
-        <div class="card-name">${esc(def.name)}</div>
-        <div class="card-desc">${def.desc({ id, upg: false })}</div>
-        <div class="card-foot">${def.type}</div>
-      </div>`;
-  }).join('');
+  const forgeCards = FORGE_POOL.map(id => cardButton(id, false, `buyForge('${id}')`)).join('');
 
   const body = shopView === 'forge'
     ? `<h3 class="shaft-h" style="margin:4px 0 12px">🔨 Forge a card into your deck — 🪙 ${fc}</h3>
@@ -753,6 +740,20 @@ function renderShopModal() {
 }
 
 /* forge: switch the workshop modal to the card picker */
+function cardFace(id, upg, extra) {
+  const def = CARDS[id];
+  return `
+    <span class="card-art">${glyph(CARD_ART[id])}</span>
+    <span class="card-cost">${def.cost}</span>${extra || ''}
+    <span class="card-name">${esc(def.name)}${upg ? '<span class="up">+</span>' : ''}</span>
+    <span class="card-desc">${def.desc({ id: id, upg: upg })}</span>
+    <span class="card-foot">${def.type === 'attack' ? 'Attack' : 'Skill'}</span>`;
+}
+function cardClass(id) { const d = CARDS[id]; return `card ${d.type} r-${d.rarity || 'common'}`; }
+/* a card you can click: a real button, so Tab and Enter work too */
+function cardButton(id, upg, onclick, cls, extra) {
+  return `<button class="${cardClass(id)} ${cls || ''}" ${onclick ? `onclick="${onclick}"` : 'disabled'}>${cardFace(id, upg, extra)}</button>`;
+}
 function openForge() {
   if (!canAddCard() || META.ore < forgeCost()) return;
   shopView = 'forge';
@@ -777,17 +778,8 @@ function openDeck() {
   META.deck.forEach(c => { const k = c.id + '|' + (c.upg ? 1 : 0); (groups[k] = groups[k] || { id: c.id, upg: c.upg, n: 0 }).n++; });
   const list = Object.values(groups)
     .sort((a, b) => (CARDS[a.id].type + a.id).localeCompare(CARDS[b.id].type + b.id))
-    .map(g => {
-      const def = CARDS[g.id];
-      return `<div class="card ${def.type}">
-        <div class="card-cost">${def.cost}</div>
-        ${g.n > 1 ? `<div class="card-ct">×${g.n}</div>` : ''}
-        <div class="card-name">${esc(def.name)}${g.upg ? ' <span class="up">+</span>' : ''}</div>
-        <div class="card-desc">${def.desc({ id: g.id, upg: g.upg })}</div>
-        <div class="card-foot">${def.type}</div>
-      </div>`;
-    }).join('');
-  infoModal(`🂠 Your Deck — ${deckCount()}/${deckCap()} cards`, `<div class="reward-cards deck-view">${list}</div>`);
+    .map(g => `<div class="${cardClass(g.id)} still">${cardFace(g.id, g.upg, g.n > 1 ? `<span class="card-ct">×${g.n}</span>` : '')}</div>`).join('');
+  infoModal(`Your deck: ${deckCount()} of ${deckCap()} cards`, `<div class="reward-cards deck-view">${list}</div>`);
 }
 function openHelp() {
   const gloss = [
@@ -825,12 +817,12 @@ function resetSave() {
 }
 
 function runHeader() {
+  const floor = Math.min(RUN.floorIndex + 1, RUN.map.length);
   return `<div class="runbar">
-    <span>⛰️ Depth ${RUN.depth}</span>
-    <span>🗺️ Floor ${Math.min(RUN.floorIndex + 1, RUN.map.length)}/${RUN.map.length}</span>
-    <span>❤️ ${RUN.hp}/${RUN.maxHp}</span>
-    <span class="rb-deck" onclick="openDeck()" title="View your deck">🂠 ${deckCount()}/${deckCap()}</span>
-    <span>🪙 ${RUN.ore} Ore</span>
+    <span>${glyph('stairs')} Depth ${RUN.depth}, floor ${floor} of ${RUN.map.length}</span>
+    <span class="rb-hp">${glyph('heart')} ${RUN.hp}/${RUN.maxHp}</span>
+    <button class="rb-deck" onclick="openDeck()" title="View your deck">${glyph('cards')} Deck ${deckCount()}/${deckCap()}</button>
+    <span class="rb-ore">${glyph('ore')} ${RUN.ore} Ore</span>
   </div>`;
 }
 
@@ -844,10 +836,10 @@ function renderMap() {
       const base = `mnode node-${n.type} ${chosen ? 'chosen' : (state === 'done' ? 'faded' : '')}`;
       if (state === 'current') {
         return `<button class="mnode node-${n.type} live" onclick="chooseNode(${i})" title="${NODE_NAME[n.type]}${n.ore ? ' · up to ' + n.ore + ' Ore' : ''}">
-          <span class="mn-ic">${NODE_ICON[n.type]}</span>
+          <span class="mn-ic">${glyph(NODE_ICON[n.type])}</span>
           <span class="mn-name">${NODE_NAME[n.type]}</span></button>`;
       }
-      return `<div class="${base}" title="${NODE_NAME[n.type]}"><span class="mn-ic">${NODE_ICON[n.type]}</span></div>`;
+      return `<div class="${base}" title="${NODE_NAME[n.type]}"><span class="mn-ic">${glyph(NODE_ICON[n.type])}</span></div>`;
     }).join('');
     return `<div class="map-floor ${state}">
       <div class="map-flabel">${f === last ? 'Boss' : 'Floor ' + (f + 1)}</div>
@@ -864,112 +856,121 @@ function renderMap() {
   if (live) live.scrollIntoView({ block: 'center' });
 }
 
+/* what one hit from this enemy will really do, after Weak, Chill and your Vulnerable.
+   Your Vulnerable drops by 1 when you end the turn, before enemies act. */
+function hitValue(e) {
+  let per = Math.max(0, effAtk(e) - e.chill);
+  if (S.player.vuln > 1) per = Math.ceil(per * 1.5);
+  return per;
+}
 function incomingDamage() {   // total attack damage headed at the player this turn
   let t = 0;
   S.enemies.forEach(e => {
-    if (e.hp > 0 && e.intent && e.intent.type === 'attack') {
-      let per = Math.max(0, effAtk(e) - e.chill);
-      if (S.player.vuln > 0) per = Math.ceil(per * 1.5);
-      t += per * (e.intent.hits || 1);
-    }
+    if (e.hp <= 0 || e.poison >= e.hp) return;       // poison finishes these before they act
+    if (e.intent && e.intent.type === 'attack') t += hitValue(e) * (e.intent.hits || 1);
   });
   return t;
 }
-function playerStatusBadges() {
-  const p = S.player; const b = [];
-  if (p.might > 0) b.push(`<span class="badge mig" title="Might: +${p.might} to attacks">💪 ${p.might}</span>`);
-  if (p.regen > 0) b.push(`<span class="badge reg" title="Regen: heal at turn start">✚ ${p.regen}</span>`);
-  if (p.vuln > 0) b.push(`<span class="badge vul" title="Vulnerable: you take +50% damage">🎯 ${p.vuln}</span>`);
-  if (p.weak > 0) b.push(`<span class="badge wea" title="Weak: your attacks deal 25% less">💧 ${p.weak}</span>`);
-  return b.join('');
+const STATUS_INFO = {
+  poison: ['Poison', 'Loses this much HP at the start of its turn'],
+  vuln: ['Vulnerable', 'Takes 50% more attack damage'],
+  weak: ['Weak', 'Attacks deal 25% less'],
+  chill: ['Chill', 'Each hit deals this much less'],
+  might: ['Might', 'Each attack deals this much more'],
+  regen: ['Regen', 'Heals this much at the start of the turn'],
+};
+function statusBadges(c) {
+  return Object.keys(STATUS_INFO).filter(k => c[k] > 0)
+    .map(k => `<span class="badge ${k}" title="${STATUS_INFO[k][1]}">${STATUS_INFO[k][0]} ${c[k]}</span>`).join('');
+}
+function hpBar(c, foe, loss) {
+  const pct = 100 * c.hp / c.maxHp, lost = Math.min(pct, 100 * (loss || 0) / c.maxHp);
+  return `<span class="hpline">
+    ${c.block > 0 ? `<span class="blockchip" title="Block soaks damage before HP">${glyph('shield')}${c.block}</span>` : ''}
+    <span class="hpbar ${c.block > 0 ? 'blocked' : ''}"><span class="hpfill ${foe ? 'foe' : ''}" style="width:${pct}%"></span>
+      ${lost ? `<span class="hploss" style="left:${pct - lost}%;width:${lost}%"></span>` : ''}
+      <span class="hpnum">${c.hp}/${c.maxHp}</span></span></span>`;
+}
+function intentHTML(e) {
+  const it = e.intent; if (!it) return '';
+  if (it.type === 'attack') return `<span class="intent atk" title="Will attack for this much">${glyph('sword')}<b>${hitValue(e)}${it.hits > 1 ? `<i>×${it.hits}</i>` : ''}</b></span>`;
+  if (it.type === 'block') return `<span class="intent def" title="Is defending this turn">${glyph('shield')}<b>Guard</b></span>`;
+  if (it.type === 'debuff') return `<span class="intent hex" title="Will weaken you">${glyph('down')}<b>${STATUS_INFO[it.stat][0]} ${it.value}</b></span>`;
+  return `<span class="intent hex" title="Is powering up">${glyph('up')}<b>Might ${it.value}</b></span>`;
 }
 function renderCombat() {
   const p = S.player;
   let liveN = 0;
-  const enemies = S.enemies.map((e, i) => {
-    const dead = e.hp <= 0;
+  const foes = S.enemies.map((e, i) => {
+    const dead = e.hp <= 0, def = ENEMIES[e.key];
     if (!dead) liveN++;
-    const tnum = (pending !== null && !dead) ? `<div class="tnum">${liveN}</div>` : '';
-    const pct = dead ? 0 : Math.round(100 * e.hp / e.maxHp);
-    const badges = [];
-    if (e.block > 0) badges.push(`<span class="badge blk">🛡 ${e.block}</span>`);
-    if (e.poison > 0) badges.push(`<span class="badge poi" title="Poison">☠ ${e.poison}</span>`);
-    if (e.vuln > 0) badges.push(`<span class="badge vul" title="Vulnerable: takes +50% attack damage">🎯 ${e.vuln}</span>`);
-    if (e.weak > 0) badges.push(`<span class="badge wea" title="Weak: deals 25% less">💧 ${e.weak}</span>`);
-    if (e.chill > 0) badges.push(`<span class="badge chl" title="Chill: next attack weaker">❄ ${e.chill}</span>`);
+    const cls = ['foe', def.boss ? 'boss' : def.elite ? 'elite' : '', dead ? (e._justDied ? 'dying' : 'gone') : '',
+      e._flash && !dead ? 'hit' : '', pending !== null && !dead ? 'targetable' : ''].join(' ');
     return `
-      <div class="enemy ${dead ? 'dead' : ''} ${e._justDied ? 'dying' : ''} ${e._flash ? 'hit' : ''} ${pending !== null && !dead ? 'targetable' : ''}" data-ei="${i}" onclick="onEnemyClick(${i})">
-        ${tnum}
-        <div class="intent">${dead ? '' : e.intent ? e.intent.label : ''}</div>
-        <div class="enemy-emoji ${dead ? '' : 'bob'}" style="animation-delay:${(i * 0.35).toFixed(2)}s">${dead ? '💀' : e.emoji}</div>
-        <div class="enemy-shadow"></div>
-        <div class="enemy-name">${esc(e.name)}</div>
-        <div class="hpbar"><div class="hpfill foe" style="width:${pct}%"></div><span>${e.hp}/${e.maxHp}</span></div>
-        <div class="badges">${badges.join('')}</div>
-      </div>`;
+      <button class="${cls}" data-ei="${i}" onclick="onEnemyClick(${i})" ${pending === null || dead ? 'tabindex="-1"' : ''} aria-label="${esc(e.name)}, ${e.hp} HP">
+        ${intentHTML(e)}
+        <span class="stand">${figure(e.key)}</span>
+        <span class="plate">
+          <span class="cname">${pending !== null && !dead ? `<span class="tnum">${liveN}</span>` : ''}${esc(e.name)}</span>
+          ${hpBar(e, true)}
+          <span class="badges">${statusBadges(e)}</span>
+        </span>
+      </button>`;
   }).join('');
 
+  const n = S.hand.length;
   const hand = S.hand.map((inst, i) => {
-    const def = CARDS[inst.id];
-    const aff = def.cost <= p.energy ? '' : 'unaffordable';
-    const sel = pending === i ? 'selected' : '';
-    return `
-      <div class="card ${def.type} ${aff} ${sel}" onclick="onCardClick(${i})">
-        <div class="card-cost">${def.cost}</div>
-        ${i < 9 ? `<div class="card-key">${i + 1}</div>` : ''}
-        <div class="card-name">${esc(def.name)}${inst.upg ? ' <span class="up">+</span>' : ''}</div>
-        <div class="card-desc">${def.desc(inst)}</div>
-        <div class="card-foot">${def.type}</div>
-      </div>`;
+    const k = i - (n - 1) / 2;
+    const cls = [CARDS[inst.id].cost <= p.energy ? '' : 'unaffordable', pending === i ? 'selected' : ''].join(' ');
+    return `<button class="slot ${S._deal ? 'deal' : ''} ${cls}" style="--k:${k};--n:${Math.max(1, n - 1)};--f:${Math.min(1, 5 / n).toFixed(2)};--i:${i}" onclick="onCardClick(${i})">
+      <span class="${cardClass(inst.id)}">${cardFace(inst.id, inst.upg, i < 9 ? `<span class="card-key">${i + 1}</span>` : '')}</span></button>`;
   }).join('');
 
-  const php = Math.round(100 * p.hp / p.maxHp);
-  const inc = incomingDamage();
-  const incEl = inc > 0
-    ? `<div class="pstat incoming ${inc > p.block ? 'danger' : 'safe'}" title="Damage headed your way this turn (vs your block)">🗡 ${inc}${p.block > 0 ? ' / 🛡' + p.block : ''}</div>`
-    : '';
+  const loss = Math.min(p.hp, Math.max(0, incomingDamage() - p.block));
+  const coming = incomingDamage() === 0 ? '<span class="coming none">No attack coming</span>'
+    : loss === 0 ? '<span class="coming safe">Fully blocked</span>'
+      : `<span class="coming hurt">You will lose ${loss} HP</span>`;
+  const canPlay = S.hand.some(c => CARDS[c.id].cost <= p.energy);
+
   app().innerHTML = `
-    <div class="screen combat">
+    <div class="screen combat ${pending !== null ? 'aiming' : ''}">
       ${runHeader()}
-      <div class="enemies">${enemies}</div>
-      ${pending !== null ? '<div class="target-hint">Pick a target (click or press its number) · Esc to cancel</div>' : ''}
-      <div class="player-row ${S._phurt ? 'hurt' : ''}" id="playerCard">
-        <div class="pstat energy">⚡ ${p.energy}/${p.maxEnergy}</div>
-        <div class="pstat hp">
-          <div class="hpbar big"><div class="hpfill" style="width:${php}%"></div><span>❤️ ${p.hp}/${p.maxHp}</span></div>
+      ${pending !== null ? '<div class="target-hint">Choose a target: click an enemy or press its number. Esc cancels.</div>' : ''}
+      <div class="stage">
+        <div class="hero-side ${S._phurt ? 'hurt' : ''}" id="playerCard">
+          ${coming}
+          <span class="stand">${figure('miner')}</span>
+          <span class="plate"><span class="cname">You</span>${hpBar(p, false, loss)}<span class="badges">${statusBadges(p)}</span></span>
         </div>
-        <div class="pstat block">🛡 ${p.block}</div>
-        ${incEl}
-        <div class="pstat pstatus">${playerStatusBadges()}</div>
-        <div class="pstat piles">🂠 ${S.drawPile.length} · 🗑 ${S.discard.length}</div>
-        <button class="btn end" onclick="endTurn()">End Turn ⏭</button>
+        <div class="foes">${foes}</div>
       </div>
-      <div class="hand">${hand}</div>
+      <div class="table">
+        <div class="side left">
+          <div class="orb ${p.energy > 0 ? '' : 'empty'}" title="Energy left this turn"><b>${p.energy}</b><span>of ${p.maxEnergy}</span></div>
+          <div class="pile" title="Cards left to draw">${glyph('cards')} Draw ${S.drawPile.length}</div>
+        </div>
+        <div class="hand">${hand}</div>
+        <div class="side right">
+          <button class="btn end ${canPlay ? '' : 'ready'}" onclick="endTurn()">End turn <kbd>E</kbd></button>
+          <div class="pile" title="Cards you have used">${glyph('cards')} Discard ${S.discard.length}</div>
+        </div>
+      </div>
     </div>`;
-  // one-shot flags consumed by the hit/hurt/death animations
+  // one-shot flags consumed by the animations
   S.enemies.forEach(e => { e._flash = false; e._justDied = false; });
-  S._phurt = false;
+  S._phurt = false; S._deal = false;
 }
 
 function renderReward() {
   const full = !canAddCard();
-  const cards = REWARD.ids.map((id, i) => {
-    const def = CARDS[id];
-    return `
-      <div class="card ${def.type} ${full ? 'unaffordable' : ''}" ${full ? '' : `onclick="pickReward(${i})"`}>
-        <div class="card-cost">${def.cost}</div>
-        <div class="card-name">${esc(def.name)}</div>
-        <div class="card-desc">${def.desc({ id, upg: false })}</div>
-        <div class="card-foot">${def.type}</div>
-      </div>`;
-  }).join('');
+  const cards = REWARD.ids.map((id, i) => cardButton(id, false, full ? '' : `pickReward(${i})`, full ? 'unaffordable' : '')).join('');
   const note = full
     ? `<p class="result">Your satchel is full (${deckCount()}/${deckCap()}). Expand it in the Workshop, or remove a card at a campfire.</p>`
     : `<p class="hint">Satchel ${deckCount()}/${deckCap()}</p>`;
   app().innerHTML = `
     <div class="screen center">
       ${runHeader()}
-      <h2>${REWARD.treasure ? '💎 A pocket of ore — and a tool' : '⚔️ Victory! Take a card'}</h2>
+      <h2>${REWARD.treasure ? `You found ${RUN.currentNode.ore} Ore. Take a card too` : 'You won. Take a card'}</h2>
       <div class="reward-cards">${cards}</div>
       ${note}
       <button class="btn ghost" onclick="skipReward()">Skip</button>
@@ -978,17 +979,12 @@ function renderReward() {
 
 function renderCamp() {
   if (campMode === 'upgrade') {
-    const list = RUN.deck.map((c, i) => {
-      const def = CARDS[c.id];
-      return `<button class="card mini ${c.upg ? 'done' : ''}" ${c.upg ? '' : `onclick="campUpgrade(${i})"`}>
-        <div class="card-name">${esc(def.name)}${c.upg ? ' +' : ''}</div>
-        <div class="card-desc">${def.desc({ id: c.id, upg: true })}</div>
-      </button>`;
-    }).join('');
+    const list = RUN.deck.map((c, i) => cardButton(c.id, true, c.upg ? '' : `campUpgrade(${i})`, c.upg ? 'unaffordable' : '')).join('');
     app().innerHTML = `
       <div class="screen">
         ${runHeader()}
-        <h2>🔥 Upgrade which card?</h2>
+        <h2>Upgrade which card?</h2>
+        <p class="hint center">Shown as they will be after upgrading.</p>
         <div class="deck-grid">${list}</div>
         <div class="center"><button class="btn ghost" onclick="campBack()">← Back</button></div>
       </div>`;
@@ -996,18 +992,12 @@ function renderCamp() {
   }
   if (campMode === 'remove') {
     const canRemove = RUN.deck.length > 5;
-    const list = RUN.deck.map((c, i) => {
-      const def = CARDS[c.id];
-      return `<button class="card mini ${canRemove ? '' : 'done'}" ${canRemove ? `onclick="campRemove(${i})"` : ''}>
-        <div class="card-name">${esc(def.name)}${c.upg ? ' +' : ''}</div>
-        <div class="card-desc">${def.desc({ id: c.id, upg: c.upg })}</div>
-      </button>`;
-    }).join('');
+    const list = RUN.deck.map((c, i) => cardButton(c.id, c.upg, canRemove ? `campRemove(${i})` : '', canRemove ? '' : 'unaffordable')).join('');
     app().innerHTML = `
       <div class="screen">
         ${runHeader()}
-        <h2>🗑 Remove which card?</h2>
-        ${canRemove ? '<p class="hint">Thinning your deck makes the good cards come up more often.</p>' : '<p class="result">You can’t go below 5 cards.</p>'}
+        <h2>Remove which card?</h2>
+        ${canRemove ? '<p class="hint center">Thinning your deck makes the good cards come up more often.</p>' : '<p class="result">You can’t go below 5 cards.</p>'}
         <div class="deck-grid">${list}</div>
         <div class="center"><button class="btn ghost" onclick="campBack()">← Back</button></div>
       </div>`;
@@ -1044,7 +1034,7 @@ function renderVictory() {
   app().innerHTML = `
     <div class="screen center">
       <h1 class="logo win">DEPTH ${RUN.depth} CLEARED</h1>
-      <p class="tagline">You banked 🪙 ${RUN.ore} Ore this run. Total: 🪙 ${META.ore}.</p>
+      <p class="tagline">You banked 🪙 ${RUN.ore} Ore this run. Total: 🪙 ${Math.floor(META.ore)}.</p>
       <div class="choices">
         <button class="btn big" onclick="descendAgain()">⬇️ Descend deeper (Depth ${RUN.depth + 1})</button>
         <button class="btn ghost" onclick="gotoHub()">🏠 Back to the mine</button>
@@ -1058,7 +1048,7 @@ function renderOver() {
   app().innerHTML = `
     <div class="screen center">
       <h1 class="logo lose">YOU COLLAPSE</h1>
-      <p class="tagline">The mine hauls you up. You keep the 🪙 ${RUN.ore} Ore you banked (total 🪙 ${META.ore}).</p>
+      <p class="tagline">The mine hauls you up. You keep the 🪙 ${RUN.ore} Ore you banked (total 🪙 ${Math.floor(META.ore)}).</p>
       <div class="choices">
         <button class="btn big" onclick="startRun()">⛏️ Try again</button>
         <button class="btn ghost" onclick="gotoHub()">🏠 Back to the mine</button>
@@ -1070,6 +1060,8 @@ function renderOver() {
 function combatKey(e) {
   if (SCREEN !== 'combat') return;
   const k = e.key;
+  if (document.getElementById('infoModal')) { if (k === 'Escape') closeInfo(); return; }
+  if ((k === 'Enter' || k === ' ') && e.target.closest && e.target.closest('button')) return;
   if (k >= '1' && k <= '9') {
     const n = +k - 1;
     if (pending !== null) { const live = livingIdx(); if (live[n] !== undefined) onEnemyClick(live[n]); }

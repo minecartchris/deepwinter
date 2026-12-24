@@ -151,7 +151,7 @@
       parts.push(`<div class="building decor ${removeMode ? 'removable' : ''}" data-i="${i}" style="left:${p.x}px;top:${p.y}px">
         <div class="bemoji" style="font-size:${d.w * 0.7}px">${d.emoji}</div></div>`);
     });
-    parts.push(`<div class="splayer" id="splayer"><div class="pe-fig">🧑‍🔧</div><div class="pe-shadow"></div></div>`);
+    parts.push(`<div class="splayer" id="splayer"><div class="pe-fig">${figure('miner')}</div><div class="pe-shadow"></div></div>`);
     world.innerHTML = parts.join('');
     playerEl = document.getElementById('splayer');
     placePlayer();
